@@ -21,3 +21,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Confirmed the `0x10` reply, checksum, HIDAPI write path and device information
   on an AJAZZ AJ179 V2 Max.
+- Added the Windows capture guide and the manual hardware validation checklist.

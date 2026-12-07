@@ -133,7 +133,7 @@ The configuration interface is USB interface 2, on both the cable and the receiv
 
 The receiver relays commands to the mouse. It only answers some queries while the mouse is awake. The CLI retries empty replies and asks you to move the mouse when needed.
 
-The complete protocol notes are in [`docs/PROTOCOL.md`](docs/PROTOCOL.md). The capture method and evidence are in [`docs/REVERSE_ENGINEERING.md`](docs/REVERSE_ENGINEERING.md).
+The complete protocol notes are in [`docs/PROTOCOL.md`](docs/PROTOCOL.md). The capture method and evidence are in [`docs/REVERSE_ENGINEERING.md`](docs/REVERSE_ENGINEERING.md). The Windows capture procedure is in [`docs/CAPTURE_GUIDE.md`](docs/CAPTURE_GUIDE.md).
 
 ## Prior art
 

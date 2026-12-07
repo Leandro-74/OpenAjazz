@@ -133,7 +133,7 @@ A interface de configuração é a interface USB 2, tanto no cabo quanto no rece
 
 O receptor repassa os comandos para o mouse. Ele só responde algumas consultas enquanto o mouse está acordado. O CLI tenta de novo quando a resposta vem vazia e pede para você mover o mouse quando necessário.
 
-As notas completas do protocolo estão em [`docs/PROTOCOL.md`](docs/PROTOCOL.md). O método de captura e as evidências estão em [`docs/REVERSE_ENGINEERING.md`](docs/REVERSE_ENGINEERING.md).
+As notas completas do protocolo estão em [`docs/PROTOCOL.md`](docs/PROTOCOL.md). O método de captura e as evidências estão em [`docs/REVERSE_ENGINEERING.md`](docs/REVERSE_ENGINEERING.md). O procedimento de captura no Windows está em [`docs/CAPTURE_GUIDE.md`](docs/CAPTURE_GUIDE.md).
 
 ## Trabalhos anteriores
 

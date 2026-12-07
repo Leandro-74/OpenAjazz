@@ -1,0 +1,146 @@
+# Hardware Validation Checklist
+
+Use this checklist before closing a protocol issue. It covers read-only checks
+and, once write support exists, the write/read-back/restore cycle.
+
+## Safety
+
+- Never send a firmware update command.
+- Close the official AJAZZ software before writing settings.
+- Save a baseline with `openjazzctl info` before the first write.
+- Change one setting at a time.
+- Read the value back after every write.
+- Restore the original value after the test.
+- Stop on the first unexpected reply and save the output.
+
+## Environment
+
+| Item | Value |
+| --- | --- |
+| Date | |
+| Linux distribution and kernel | |
+| Rust version | |
+| OpenAjazz commit | |
+| Link (USB cable or 2.4 GHz receiver) | |
+| USB ID | |
+| Device ID | |
+| Firmware bytes | |
+| Official driver version | |
+
+## Preconditions
+
+- [ ] udev rule installed and `getfacl /dev/hidraw*` shows the current user.
+- [ ] `openjazzctl list` shows the configuration interface.
+- [ ] The official software is closed.
+- [ ] The mouse is awake.
+- [ ] `openjazzctl probe` shows `Wireless connected: yes`.
+- [ ] Baseline saved with `openjazzctl info --timeout 2000 > captures/baseline.txt`.
+
+## Read-only checks
+
+Run:
+
+```bash
+openjazzctl info --timeout 2000
+```
+
+Record every family:
+
+| Family | Purpose | Reply status | Payload | Notes |
+| --- | --- | --- | --- | --- |
+| `0x10` | Device information | | | |
+| `0x12` | Polling rate | | | |
+| `0x13` | DPI table | | | |
+| `0x14` | DPI colours | | | |
+| `0x15` | Lighting | | | |
+| `0x16` | Sensor | | | |
+| `0x17` | Power | | | |
+| `0x20` | Unknown | | | |
+
+Compare the values with the official software where possible. If the mouse
+sleeps, move it and run the command again.
+
+## Write checks
+
+Only run these after the write commands are implemented and reviewed.
+
+### Polling rate
+
+- [ ] Record the original value.
+- [ ] Set 500 Hz.
+- [ ] Read back 500 Hz.
+- [ ] Restore the original value.
+- [ ] Read back the original value.
+
+### DPI
+
+- [ ] Record the full six-stage table and the active stage.
+- [ ] Change stage 1 to a distinctive value.
+- [ ] Read back the table.
+- [ ] Restore the original stage 1.
+- [ ] Switch the active stage and restore it.
+
+### DPI colours
+
+- [ ] Record the six colours.
+- [ ] Set stage 1 to a distinctive colour.
+- [ ] Read back the colour.
+- [ ] Restore the original colour.
+
+### Lighting
+
+- [ ] Record the original mode, brightness, speed and colour.
+- [ ] Set steady red at maximum brightness.
+- [ ] Read back the state.
+- [ ] Confirm the physical LED.
+- [ ] Restore the original state.
+
+### Sensor
+
+- [ ] Record lift-off, angle snap, ripple control and motion sync.
+- [ ] Toggle one value.
+- [ ] Read it back.
+- [ ] Restore it.
+- [ ] Repeat for each value.
+
+### Power
+
+- [ ] Record sleep, wake on movement, idle light-off and debounce.
+- [ ] Change debounce to 10 ms.
+- [ ] Read it back.
+- [ ] Restore the original value.
+- [ ] Repeat for the other fields if they are safe to observe.
+
+### Factory reset
+
+- [ ] Confirm explicitly with the user.
+- [ ] Save a full baseline first.
+- [ ] Run the reset.
+- [ ] Read all settings and record the factory values.
+- [ ] Do not run this as part of routine validation.
+
+## Results
+
+| Check | Expected | Observed | Pass |
+| --- | --- | --- | --- |
+| Device information | | | |
+| Polling read | | | |
+| Polling write/read-back | | | |
+| DPI read | | | |
+| DPI write/read-back | | | |
+| DPI colours read | | | |
+| DPI colours write/read-back | | | |
+| Lighting read | | | |
+| Lighting write/read-back | | | |
+| Sensor read | | | |
+| Sensor write/read-back | | | |
+| Power read | | | |
+| Power write/read-back | | | |
+
+## On failure
+
+1. Stop writing.
+2. Save `openjazzctl info` output.
+3. Note the last command and the raw reply.
+4. Open an issue with the output, the firmware bytes and the link type.
+5. Do not retry with guessed bytes.

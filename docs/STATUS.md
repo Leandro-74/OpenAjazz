@@ -5,7 +5,8 @@ Last updated: 2026-12-07.
 ## Current state
 
 Issue #2 is complete: the device probe and the report framing are confirmed on
-hardware.
+hardware. Issue #3 is in progress and blocked on an awake mouse. Issue #4
+documents the capture and hardware validation procedures.
 
 - GitHub repository renamed to `Leandro-74/OpenAjazz`.
 - Rust workspace created with `openjazz-protocol`, `openjazz-core` and
@@ -41,13 +42,16 @@ hardware.
 
 ## Next steps
 
-- #3: implement DPI, polling, lighting, sensor and power.
-- #4: add retries, sleep handling and the remaining CLI commands.
-- #5: add the iced GUI after the backend is validated.
+- #3: finish the read-only `info` pass when the mouse is awake.
+- #5: implement the typed settings parsers and write/read-back commands.
+- #6: add retries, sleep handling and the `watch`/`raw` commands.
+- GUI: scope a separate issue after the backend is validated.
 
 ## Blockers
 
+- The mouse is idle and the user is away, so the read-only `info` pass cannot
+  run yet.
 - Windows traffic capture is not set up yet. The user has a Windows machine and
-  the official software.
+  the official software. The procedure is in `docs/CAPTURE_GUIDE.md`.
 - The official installer must be copied to Linux for `innoextract` so the
   `config.xml` and device XML can be inspected.
