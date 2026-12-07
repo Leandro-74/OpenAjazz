@@ -29,6 +29,9 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      - name: Check udev rule
+        run: ./packaging/check-rules.sh
+
       - name: Format
         run: cargo fmt --all --check
 

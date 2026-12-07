@@ -1,8 +1,12 @@
 # OpenAjazz: grant the active local session access to the AJAZZ AJ179 V2 Max
 # configuration interfaces. TAG+="uaccess" relies on systemd-logind.
 #
+# The file name must sort before 73-seat-late.rules. That rule runs the
+# uaccess builtin, which reads the tag and applies the ACL. A later file name
+# adds the tag after the builtin has already run, so no ACL is applied.
+#
 # Install:
-#   sudo install -Dm644 packaging/99-openjazz.rules /etc/udev/rules.d/99-openjazz.rules
+#   sudo install -Dm644 packaging/70-openjazz.rules /etc/udev/rules.d/70-openjazz.rules
 #   sudo udevadm control --reload-rules
 #   sudo udevadm trigger
 

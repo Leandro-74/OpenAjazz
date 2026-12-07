@@ -17,6 +17,7 @@
 - `cargo test --doc`
 - `cargo build --release`
 - `cargo run -p openjazzctl -- --help`
+- `./packaging/check-rules.sh`
 
 Run these before every commit. If a command cannot run, say which one and why.
 

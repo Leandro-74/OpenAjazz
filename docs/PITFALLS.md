@@ -18,8 +18,13 @@ match on VID, PID and interface number.
 ## Permissions
 
 The configuration node is `root:root 0600` by default. Install
-`packaging/99-openjazz.rules` and reconnect the device. `TAG+="uaccess"` grants
+`packaging/70-openjazz.rules` and reconnect the device. `TAG+="uaccess"` grants
 access to the active local session without opening the device to every user.
+
+The rule must load before `73-seat-late.rules`. That file runs the `uaccess`
+builtin, which reads the tag and applies the ACL. A rule named `99-...` adds the
+tag after the builtin has already run, so the device keeps its `0600` mode even
+though `udevadm info` shows `TAGS=:uaccess:`.
 
 `hidapi` may report an open failure as `HidApiError` with a message instead of an
 `IoError`. The core maps both forms to a friendly permission error. `openjazzctl

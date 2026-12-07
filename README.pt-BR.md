@@ -63,7 +63,7 @@ sudo install -Dm755 target/release/openjazzctl /usr/local/bin/openjazzctl
 Instale a regra udev:
 
 ```bash
-sudo install -Dm644 packaging/99-openjazz.rules /etc/udev/rules.d/99-openjazz.rules
+sudo install -Dm644 packaging/70-openjazz.rules /etc/udev/rules.d/70-openjazz.rules
 sudo udevadm control --reload-rules
 sudo udevadm trigger
 ```
