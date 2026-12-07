@@ -34,6 +34,8 @@ hardware.
   - checksum `0xc6` matches the payload sum.
 - A second probe while the mouse was idle returned payload byte 10 as `0x00`
   and checksum `0xc5`, confirming that the byte is a live connection flag.
+- While the mouse was asleep, other GET requests returned `family 02 ff 00 ...`
+  status frames: status `0x02`, byte 2 `0xff`, no payload.
 - HIDAPI writes 33 bytes (`0x00` report ID plus the 32-byte report) and reads 32
   bytes.
 

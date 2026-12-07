@@ -178,11 +178,26 @@ impl Device {
         &self.candidate
     }
 
-    /// Sends a GET request and waits for the matching reply.
+    /// Sends a GET request and returns the matching reply only when it succeeds.
     pub fn query(&self, family: u8, timeout: Duration) -> Result<Frame, Error> {
+        let frame = self.query_frame(family, timeout)?;
+
+        match frame.status() {
+            STATUS_OK => Ok(frame),
+            STATUS_NO_MOUSE => Err(Error::MouseNotResponding),
+            STATUS_ASLEEP => Err(Error::MouseAsleep),
+            status => Err(Error::UnexpectedReply(format!(
+                "device status {status:#04x}"
+            ))),
+        }
+    }
+
+    /// Sends a GET request and returns any matching reply, including error
+    /// status frames. Useful for diagnostics.
+    pub fn query_frame(&self, family: u8, timeout: Duration) -> Result<Frame, Error> {
         let request = Frame::get(family);
         self.write_frame(&request)?;
-        self.read_reply(family, timeout)
+        self.read_frame(family, timeout)
     }
 
     /// Reads the `0x10` device information.
@@ -209,7 +224,7 @@ impl Device {
         Ok(())
     }
 
-    fn read_reply(&self, family: u8, timeout: Duration) -> Result<Frame, Error> {
+    fn read_frame(&self, family: u8, timeout: Duration) -> Result<Frame, Error> {
         let deadline = Instant::now() + timeout;
         let mut buffer = [0u8; 64];
         let mut last_invalid = None;
@@ -236,16 +251,7 @@ impl Device {
             match scan_frame(&buffer[..read], family) {
                 ScanResult::None => {}
                 ScanResult::Invalid(bytes) => last_invalid = Some(bytes),
-                ScanResult::Frame(frame) => match frame.status() {
-                    STATUS_OK => return Ok(frame),
-                    STATUS_NO_MOUSE => return Err(Error::MouseNotResponding),
-                    STATUS_ASLEEP => return Err(Error::MouseAsleep),
-                    status => {
-                        return Err(Error::UnexpectedReply(format!(
-                            "device status {status:#04x}"
-                        )));
-                    }
-                },
+                ScanResult::Frame(frame) => return Ok(frame),
             }
         }
     }
@@ -360,6 +366,21 @@ mod tests {
         bytes[31] = 0xff;
 
         assert!(matches!(scan_frame(&bytes, 0x10), ScanResult::Invalid(_)));
+    }
+
+    #[test]
+    fn scans_sleep_status_frame() {
+        let mut bytes = [0u8; REPORT_LEN];
+        bytes[0] = 0x12;
+        bytes[1] = 0x02;
+        bytes[2] = 0xff;
+
+        let ScanResult::Frame(frame) = scan_frame(&bytes, 0x12) else {
+            panic!("status frame must be found");
+        };
+        assert_eq!(frame.status(), 0x02);
+        assert_eq!(frame.opcode(), 0x00);
+        assert_eq!(frame.reply_payload_len(), 0);
     }
 
     #[test]

@@ -1,8 +1,12 @@
 use std::time::Duration;
 
 use clap::{Parser, Subcommand};
-use openjazz_core::{Error, find_supported, list_hid_devices, open_device};
-use openjazz_protocol::{DEVICE_INFO_FAMILY, DeviceInfo, Frame};
+use openjazz_core::{Device, Error, find_supported, list_hid_devices, open_device};
+use openjazz_protocol::{
+    DEVICE_INFO_FAMILY, DeviceInfo, Frame, STATUS_ASLEEP, STATUS_NO_MOUSE, STATUS_OK,
+};
+
+const INFO_FAMILIES: [u8; 8] = [0x10, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x20];
 
 /// Diagnostic CLI for OpenAjazz.
 #[derive(Debug, Parser)]
@@ -34,6 +38,24 @@ enum Command {
         #[arg(long, default_value_t = 4000)]
         timeout: u64,
     },
+
+    /// Send a GET request for one command family and print the raw reply.
+    Read {
+        /// Command family in hexadecimal, for example 12 or 0x12.
+        #[arg(value_parser = parse_family, value_name = "FAMILY")]
+        family: u8,
+
+        /// Reply timeout in milliseconds.
+        #[arg(long, default_value_t = 4000)]
+        timeout: u64,
+    },
+
+    /// Read the known settings families without changing anything.
+    Info {
+        /// Reply timeout per query, in milliseconds.
+        #[arg(long, default_value_t = 4000)]
+        timeout: u64,
+    },
 }
 
 fn main() {
@@ -50,7 +72,18 @@ fn run(cli: Cli) -> Result<(), Error> {
     match cli.command {
         Command::List { all } => list(all),
         Command::Probe { timeout } => probe(timeout),
+        Command::Read { family, timeout } => read(family, timeout),
+        Command::Info { timeout } => info(timeout),
     }
+}
+
+fn connect() -> Result<Device, Error> {
+    let candidate = find_supported()?;
+
+    println!("Device: {}", candidate.label());
+    println!("Path:   {}", candidate.path.to_string_lossy());
+
+    open_device(&candidate)
 }
 
 fn list(all: bool) -> Result<(), Error> {
@@ -110,23 +143,91 @@ fn list(all: bool) -> Result<(), Error> {
 }
 
 fn probe(timeout: u64) -> Result<(), Error> {
-    let candidate = find_supported()?;
-
-    println!("Device: {}", candidate.label());
-    println!("Path:   {}", candidate.path.to_string_lossy());
-
-    let device = open_device(&candidate)?;
+    let device = connect()?;
     let request = Frame::get(DEVICE_INFO_FAMILY);
     let reply = device.query(DEVICE_INFO_FAMILY, Duration::from_millis(timeout))?;
 
     println!("Request: {}", hex(request.as_bytes()));
-    println!("Reply:   {}", hex(reply.as_bytes()));
-    println!("Declared payload length: {}", reply.reply_payload_len());
+    print_reply(&reply);
 
     let info = DeviceInfo::parse(&reply)?;
     print_device_info(&info);
 
     Ok(())
+}
+
+fn read(family: u8, timeout: u64) -> Result<(), Error> {
+    let device = connect()?;
+    let request = Frame::get(family);
+    let reply = device.query_frame(family, Duration::from_millis(timeout))?;
+
+    println!("Request: {}", hex(request.as_bytes()));
+    print_reply(&reply);
+
+    if family == DEVICE_INFO_FAMILY
+        && let Ok(info) = DeviceInfo::parse(&reply)
+    {
+        print_device_info(&info);
+    }
+
+    Ok(())
+}
+
+fn info(timeout: u64) -> Result<(), Error> {
+    let device = connect()?;
+    let mut failures = 0;
+
+    for family in INFO_FAMILIES {
+        println!();
+        println!("== family {family:#04x} ==");
+
+        match device.query_frame(family, Duration::from_millis(timeout)) {
+            Ok(reply) => {
+                print_reply(&reply);
+
+                if reply.status() != STATUS_OK {
+                    failures += 1;
+                }
+
+                if family == DEVICE_INFO_FAMILY
+                    && let Ok(info) = DeviceInfo::parse(&reply)
+                {
+                    print_device_info(&info);
+
+                    if !info.wireless_connected {
+                        println!(
+                            "note: the mouse reports that it is idle; move it for the remaining queries."
+                        );
+                    }
+                }
+            }
+            Err(error) => {
+                failures += 1;
+                println!("error: {error}");
+            }
+        }
+    }
+
+    if failures > 0 {
+        println!();
+        println!(
+            "{failures} of {} queries failed. Move the mouse and run info again.",
+            INFO_FAMILIES.len()
+        );
+    }
+
+    Ok(())
+}
+
+fn print_reply(reply: &Frame) {
+    println!("Reply:   {}", hex(reply.as_bytes()));
+    println!(
+        "Status:  {:#04x} ({})",
+        reply.status(),
+        status_label(reply.status())
+    );
+    println!("Declared payload length: {}", reply.reply_payload_len());
+    println!("Payload: {}", hex(reply.meaningful_payload()));
 }
 
 fn print_device_info(info: &DeviceInfo) {
@@ -157,6 +258,25 @@ fn print_device_info(info: &DeviceInfo) {
     if info.device_id == [0; 4] {
         println!("warning: the reply is empty; move the mouse and run probe again.");
     }
+}
+
+fn status_label(status: u8) -> &'static str {
+    match status {
+        STATUS_OK => "OK",
+        STATUS_NO_MOUSE => "mouse did not answer",
+        STATUS_ASLEEP => "mouse asleep or not connected",
+        _ => "unknown status",
+    }
+}
+
+fn parse_family(value: &str) -> Result<u8, String> {
+    let trimmed = value.trim();
+    let digits = trimmed
+        .strip_prefix("0x")
+        .or_else(|| trimmed.strip_prefix("0X"))
+        .unwrap_or(trimmed);
+
+    u8::from_str_radix(digits, 16).map_err(|_| format!("invalid hexadecimal family: {value}"))
 }
 
 fn yes_no(value: bool) -> &'static str {

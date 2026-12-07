@@ -57,7 +57,24 @@ byte 31     checksum
 
 This resolves the public-notes disagreement: byte 3 is the payload length in a
 reply, while it carries an opcode in a SET request. Byte 2 is `0x00` in a GET
-request and `0x01` in the reply.
+request and `0x01` in a successful reply.
+
+### Error status frames
+
+When the mouse is asleep or not connected, the receiver answers a GET with a
+short status frame:
+
+```text
+12 02 ff 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+```
+
+- Byte 1 is `0x02`.
+- Byte 2 is `0xff`.
+- Byte 3 is `0x00`, so there is no payload.
+- The family byte still echoes the request.
+
+Do not parse the payload of an error status frame.
 
 ### Checksum
 

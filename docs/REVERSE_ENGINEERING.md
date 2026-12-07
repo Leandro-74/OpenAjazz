@@ -69,6 +69,10 @@ A second probe while the mouse was idle returned the same payload except byte 10
 was `0x00` and the checksum was `0xc5`. The receiver still answers the cached
 information, and byte 10 is a live connection flag.
 
+While the mouse was asleep, other GET requests returned status frames such as
+`12 02 ff 00 ... 00`: byte 1 `0x02`, byte 2 `0xff`, payload length 0. The receiver
+does not relay data until the mouse wakes.
+
 ## Capture plan
 
 Capture one action at a time, with 3-5 second gaps:

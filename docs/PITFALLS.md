@@ -51,6 +51,9 @@ battery while the mouse is idle, but payload byte 10 switches to `0x00`. Treat
 that byte as a live connection flag; do not use the presence of a `0x10` reply
 as proof that the mouse is awake.
 
+An asleep mouse produces a status frame such as `12 02 ff 00 ... 00`: status
+`0x02`, byte 2 `0xff`, payload length zero. Do not parse its payload as data.
+
 ## Unsolicited status frames
 
 The receiver can push frames that start with `0xc0`. They are not replies to the
