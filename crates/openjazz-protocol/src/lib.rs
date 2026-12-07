@@ -8,6 +8,14 @@
 
 #![forbid(unsafe_code)]
 
+mod commands;
+mod frame;
+
+pub use commands::{DEVICE_INFO_FAMILY, DeviceInfo};
+pub use frame::{
+    Frame, GET_MODE, ProtocolError, SET_MODE, STATUS_ASLEEP, STATUS_NO_MOUSE, STATUS_OK, checksum,
+};
+
 /// Length of a configuration report, in bytes.
 pub const REPORT_LEN: usize = 32;
 
@@ -19,15 +27,3 @@ pub const PAYLOAD_LEN: usize = 27;
 
 /// Offset of the checksum byte inside a report.
 pub const CHECKSUM_OFFSET: usize = REPORT_LEN - 1;
-
-#[cfg(test)]
-mod tests {
-    use super::{CHECKSUM_OFFSET, PAYLOAD_LEN, PAYLOAD_OFFSET, REPORT_LEN};
-
-    #[test]
-    fn report_layout_is_consistent() {
-        assert_eq!(REPORT_LEN, 32);
-        assert_eq!(PAYLOAD_OFFSET + PAYLOAD_LEN, CHECKSUM_OFFSET);
-        assert_eq!(CHECKSUM_OFFSET, 31);
-    }
-}

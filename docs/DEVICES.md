@@ -4,7 +4,7 @@
 
 | Model | Device ID | 2.4 GHz | USB cable | Configuration interface | Status |
 | --- | --- | --- | --- | --- | --- |
-| AJAZZ AJ179 V2 Max | `N625` (to confirm) | `249a:5c2f` | `248a:5c2e`, `248a:5d2e`, `248a:5e2e` | 2 | USB descriptor confirmed; protocol unconfirmed |
+| AJAZZ AJ179 V2 Max | `N625` (to confirm) | `249a:5c2f` | `248a:5c2e`, `248a:5d2e`, `248a:5e2e` | 2 | USB descriptor and interface detection confirmed; `0x10` reply pending hardware probe |
 
 ## Detection
 

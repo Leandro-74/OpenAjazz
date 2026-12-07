@@ -4,6 +4,14 @@ Status: **draft**. Only the USB descriptor is confirmed. The wire format below i
 the working hypothesis until the first captures and read-back checks on real
 hardware.
 
+## Implementation status
+
+- `Frame` builder/parser and checksum validation are implemented.
+- The `0x10` device-information reply parser is implemented.
+- `openjazzctl list` identifies interface 2 at `/dev/hidraw4`.
+- `openjazzctl probe` is ready, but the hardware reply has not been recorded
+  yet because the udev rule is not installed.
+
 ## Device and interface
 
 | Item | Value |

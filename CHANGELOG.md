@@ -12,3 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial Rust workspace with `openjazz-protocol`, `openjazz-core` and `openjazzctl`.
 - MIT license, bilingual README, project documentation and CI.
 - udev rule for the AJAZZ AJ179 V2 Max USB identifiers.
+- Protocol frame builder/parser with checksum validation.
+- `0x10` device-information reply parsing.
+- HID discovery by VID/PID and interface number 2.
+- `openjazzctl list` and `openjazzctl probe`.

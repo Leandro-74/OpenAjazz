@@ -21,12 +21,16 @@ The configuration node is `root:root 0600` by default. Install
 `packaging/99-openjazz.rules` and reconnect the device. `TAG+="uaccess"` grants
 access to the active local session without opening the device to every user.
 
-## Report ID on Linux
+`hidapi` may report an open failure as `HidApiError` with a message instead of an
+`IoError`. The core maps both forms to a friendly permission error. `openjazzctl
+list` works without permissions; `openjazzctl probe` needs the udev rule.
 
-The interface has no report ID and the report is 32 bytes. `hidapi` may require
-a leading `0x00` report ID byte depending on the backend. Verify the write path
-with a read-only query before sending settings. Document the result in
-`docs/PROTOCOL.md`.
+## HIDAPI report ID
+
+The interface has no report ID and the report is 32 bytes. HIDAPI always expects
+a report ID byte in `write`, even for unnumbered devices. The core writes 33
+bytes: a leading `0x00` followed by the 32-byte report. Reads are normalised by
+scanning for a valid 32-byte frame, so a leading report ID is tolerated.
 
 ## Mouse sleep
 

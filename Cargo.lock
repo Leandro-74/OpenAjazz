@@ -248,6 +248,9 @@ dependencies = [
 [[package]]
 name = "openjazz-protocol"
 version = "0.1.0"
+dependencies = [
+ "thiserror",
+]
 
 [[package]]
 name = "openjazzctl"
@@ -256,6 +259,7 @@ dependencies = [
  "clap",
  "env_logger",
  "openjazz-core",
+ "openjazz-protocol",
 ]
 
 [[package]]

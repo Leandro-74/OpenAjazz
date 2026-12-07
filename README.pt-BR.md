@@ -77,9 +77,10 @@ openjazzctl --help
 openjazzctl --version
 ```
 
-O CLI está sendo implementado. O primeiro comando funcional será `openjazzctl probe`. Ele vai ler as informações do dispositivo sem alterar nenhuma configuração.
+`openjazzctl list` mostra as interfaces HID suportadas sem abrir o dispositivo. `openjazzctl probe` lê as informações do dispositivo sem alterar nenhuma configuração.
 
-Comandos planejados:
+Os demais comandos estão sendo implementados:
+
 
 - `probe`: detectar o dispositivo e ler a identidade.
 - `info`: ler as configurações atuais.
