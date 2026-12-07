@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `0x10` device-information reply parsing.
 - HID discovery by VID/PID and interface number 2.
 - `openjazzctl list` and `openjazzctl probe`.
+- `openjazzctl read` and `openjazzctl info` for raw settings reads.
+- `openjazzctl watch` and the confirm-gated `openjazzctl raw`.
 
 ### Changed
 

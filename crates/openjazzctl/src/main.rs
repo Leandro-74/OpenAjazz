@@ -3,7 +3,7 @@ use std::time::Duration;
 use clap::{Parser, Subcommand};
 use openjazz_core::{Device, Error, find_supported, list_hid_devices, open_device};
 use openjazz_protocol::{
-    DEVICE_INFO_FAMILY, DeviceInfo, Frame, STATUS_ASLEEP, STATUS_NO_MOUSE, STATUS_OK,
+    DEVICE_INFO_FAMILY, DeviceInfo, Frame, REPORT_LEN, STATUS_ASLEEP, STATUS_NO_MOUSE, STATUS_OK,
 };
 
 const INFO_FAMILIES: [u8; 8] = [0x10, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x20];
@@ -56,6 +56,27 @@ enum Command {
         #[arg(long, default_value_t = 4000)]
         timeout: u64,
     },
+
+    /// Print reports received on the configuration interface.
+    Watch {
+        /// Read timeout in milliseconds.
+        #[arg(long, default_value_t = 4000)]
+        timeout: u64,
+
+        /// Stop after this many reports. Omit to wait until interrupted.
+        #[arg(long)]
+        count: Option<usize>,
+    },
+
+    /// Send one raw 32-byte report. Requires --confirm.
+    Raw {
+        /// Report as 64 hexadecimal digits; spaces are accepted.
+        frame: String,
+
+        /// Acknowledge that a raw report can change device state.
+        #[arg(long)]
+        confirm: bool,
+    },
 }
 
 fn main() {
@@ -74,6 +95,8 @@ fn run(cli: Cli) -> Result<(), Error> {
         Command::Probe { timeout } => probe(timeout),
         Command::Read { family, timeout } => read(family, timeout),
         Command::Info { timeout } => info(timeout),
+        Command::Watch { timeout, count } => watch(timeout, count),
+        Command::Raw { frame, confirm } => raw(&frame, confirm),
     }
 }
 
@@ -219,6 +242,81 @@ fn info(timeout: u64) -> Result<(), Error> {
     Ok(())
 }
 
+fn watch(timeout: u64, count: Option<usize>) -> Result<(), Error> {
+    let device = connect()?;
+    println!("Watching for reports. Press Ctrl+C to stop.");
+
+    let mut seen = 0usize;
+
+    loop {
+        match device.read_any(Duration::from_millis(timeout)) {
+            Ok(frame) => {
+                seen += 1;
+                println!(
+                    "[{seen}] family {:#04x} status {:#04x} len {} payload {} | {}",
+                    frame.family(),
+                    frame.status(),
+                    frame.reply_payload_len(),
+                    hex(frame.meaningful_payload()),
+                    hex(frame.as_bytes()),
+                );
+
+                if count.is_some_and(|limit| seen >= limit) {
+                    break;
+                }
+            }
+            Err(Error::Timeout) => {}
+            Err(error) => return Err(error),
+        }
+    }
+
+    Ok(())
+}
+
+fn raw(value: &str, confirm: bool) -> Result<(), Error> {
+    if !confirm {
+        return Err(Error::InvalidInput(
+            "refusing to send a raw report without --confirm".to_owned(),
+        ));
+    }
+
+    let frame = parse_hex_frame(value).map_err(Error::InvalidInput)?;
+    let device = connect()?;
+    device.write_frame(&frame)?;
+
+    println!("Sent: {}", hex(frame.as_bytes()));
+
+    Ok(())
+}
+
+fn parse_hex_frame(value: &str) -> Result<Frame, String> {
+    let cleaned: String = value
+        .chars()
+        .filter(|character| !character.is_whitespace() && *character != '_')
+        .collect();
+    let cleaned = cleaned
+        .strip_prefix("0x")
+        .or_else(|| cleaned.strip_prefix("0X"))
+        .unwrap_or(&cleaned);
+
+    if cleaned.len() != REPORT_LEN * 2 {
+        return Err(format!(
+            "expected {} hexadecimal digits, got {}",
+            REPORT_LEN * 2,
+            cleaned.len()
+        ));
+    }
+
+    let mut bytes = [0u8; REPORT_LEN];
+    for (index, chunk) in cleaned.as_bytes().as_chunks::<2>().0.iter().enumerate() {
+        let chunk = std::str::from_utf8(chunk).map_err(|_| "invalid UTF-8".to_owned())?;
+        bytes[index] = u8::from_str_radix(chunk, 16)
+            .map_err(|_| format!("invalid hexadecimal byte: {chunk}"))?;
+    }
+
+    Frame::from_bytes(bytes).map_err(|error| error.to_string())
+}
+
 fn print_reply(reply: &Frame) {
     println!("Reply:   {}", hex(reply.as_bytes()));
     println!(
@@ -289,4 +387,42 @@ fn hex(bytes: &[u8]) -> String {
         .map(|byte| format!("{byte:02x}"))
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{hex, parse_hex_frame};
+    use openjazz_protocol::{Frame, REPORT_LEN, STATUS_OK};
+
+    #[test]
+    fn parses_hex_frame_with_spaces() {
+        let frame = Frame::get(0x10);
+
+        assert_eq!(
+            parse_hex_frame(&hex(frame.as_bytes())).expect("frame"),
+            frame
+        );
+    }
+
+    #[test]
+    fn parses_hex_frame_with_prefix() {
+        let frame = Frame::reply(0x10, STATUS_OK, &[0x01]).expect("frame");
+        let text = format!("0x{}", hex(frame.as_bytes()).replace(' ', ""));
+
+        assert_eq!(parse_hex_frame(&text).expect("frame"), frame);
+    }
+
+    #[test]
+    fn rejects_wrong_length() {
+        assert!(parse_hex_frame("10 00").is_err());
+    }
+
+    #[test]
+    fn rejects_bad_checksum() {
+        let mut bytes = [0u8; REPORT_LEN];
+        bytes[0] = 0x10;
+        bytes[31] = 0xff;
+
+        assert!(parse_hex_frame(&hex(&bytes)).is_err());
+    }
 }

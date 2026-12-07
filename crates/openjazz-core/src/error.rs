@@ -31,6 +31,10 @@ pub enum Error {
     #[error("unexpected reply: {0}")]
     UnexpectedReply(String),
 
+    /// Invalid command-line input.
+    #[error("{0}")]
+    InvalidInput(String),
+
     /// The reply violates the wire protocol.
     #[error(transparent)]
     Protocol(#[from] openjazz_protocol::ProtocolError),

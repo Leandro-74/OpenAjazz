@@ -14,6 +14,9 @@ documents the capture and hardware validation procedures.
 - Project documentation, MIT license, CI and udev rule added.
 - `openjazzctl list` identifies interface 2.
 - `openjazzctl probe` reads the `0x10` device information over the receiver.
+- `openjazzctl read` and `openjazzctl info` print raw replies.
+- `openjazzctl watch` and the confirm-gated `openjazzctl raw` are implemented;
+  hardware verification is pending.
 - The GUI is intentionally absent.
 
 ## Hardware evidence

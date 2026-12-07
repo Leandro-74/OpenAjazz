@@ -94,6 +94,12 @@ Read the device information and sensor ID first. The AJ179 V2 Max is advertised
 as a 12,000 DPI class device, but the encoding and the accepted range must be
 confirmed on hardware.
 
+## Raw reports
+
+`openjazzctl raw` validates the report length and checksum, but it does not
+validate the command semantics. It requires `--confirm` for a reason. Never use
+it to guess at firmware update commands.
+
 ## Firmware updates
 
 Firmware update commands are out of scope. Do not reverse engineer or expose

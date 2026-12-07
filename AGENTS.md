@@ -39,6 +39,7 @@ Run these before every commit. If a command cannot run, say which one and why.
 - Factory reset requires explicit confirmation in the CLI or GUI.
 - Check the device identity before writing. Do not send settings to an unknown device.
 - Preserve unknown bytes in read-modify-write operations.
+- `raw` must require explicit `--confirm` and must validate length and checksum.
 - Prefer the wired link when both the cable and the receiver are present.
 - The receiver only answers some commands while the mouse is awake. Retry empty replies and tell the user to move the mouse.
 

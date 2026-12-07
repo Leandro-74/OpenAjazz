@@ -94,18 +94,22 @@ Wireless connected: yes
 
 The output above omits the raw request and reply lines.
 
-The remaining commands are being implemented:
+For protocol research:
 
+```bash
+openjazzctl watch
+openjazzctl raw --confirm "10 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00"
+```
 
-- `probe`: detect the device and read its identity.
-- `info`: read the current settings.
+`raw` accepts exactly 32 bytes (64 hexadecimal digits, spaces allowed), validates the checksum and refuses to run without `--confirm`. `watch` only reads reports.
+
+The remaining settings commands are being implemented:
+
 - `dpi`: read and write DPI stages.
 - `rate`: read and write the polling rate.
 - `lighting`: read and write the lighting effect.
 - `sensor`: read and write lift-off, angle snap, ripple control and motion sync.
 - `power`: read and write sleep, wake, idle light-off and debounce.
-- `raw`: send a raw report for protocol research.
-- `watch`: print unsolicited reports.
 
 ### First run
 

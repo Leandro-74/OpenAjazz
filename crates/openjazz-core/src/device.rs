@@ -200,6 +200,32 @@ impl Device {
         self.read_frame(family, timeout)
     }
 
+    /// Reads the next valid report on the configuration interface, regardless
+    /// of its command family. Useful for observing unsolicited status frames.
+    pub fn read_any(&self, timeout: Duration) -> Result<Frame, Error> {
+        let deadline = Instant::now() + timeout;
+        let mut buffer = [0u8; 64];
+
+        loop {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err(Error::Timeout);
+            }
+
+            let timeout_ms = i32::try_from(remaining.as_millis())
+                .unwrap_or(i32::MAX)
+                .max(1);
+            let read = self.handle.read_timeout(&mut buffer, timeout_ms)?;
+            if read == 0 {
+                continue;
+            }
+
+            if let Some(frame) = scan_any_frame(&buffer[..read]) {
+                return Ok(frame);
+            }
+        }
+    }
+
     /// Reads the `0x10` device information.
     pub fn probe(&self, timeout: Duration) -> Result<DeviceInfo, Error> {
         let frame = self.query(DEVICE_INFO_FAMILY, timeout)?;
@@ -207,7 +233,11 @@ impl Device {
         Ok(DeviceInfo::parse(&frame)?)
     }
 
-    fn write_frame(&self, frame: &Frame) -> Result<(), Error> {
+    /// Writes one already-built report.
+    ///
+    /// The caller is responsible for the command semantics. Use this only for
+    /// protocol research or after the command has been validated.
+    pub fn write_frame(&self, frame: &Frame) -> Result<(), Error> {
         // HIDAPI always expects a report ID byte, even when the device uses a
         // single unnumbered report.
         let mut packet = [0u8; REPORT_LEN + 1];
@@ -272,6 +302,29 @@ enum ScanResult {
     None,
 }
 
+fn scan_any_frame(data: &[u8]) -> Option<Frame> {
+    if data.len() < REPORT_LEN {
+        return None;
+    }
+
+    for offset in 0..=data.len() - REPORT_LEN {
+        let mut bytes = [0u8; REPORT_LEN];
+        bytes.copy_from_slice(&data[offset..offset + REPORT_LEN]);
+
+        // An all-zero report is not a valid command family. Skipping it avoids
+        // treating padded or stale buffers as a frame.
+        if bytes[0] == 0 {
+            continue;
+        }
+
+        if let Ok(frame) = Frame::from_bytes(bytes) {
+            return Some(frame);
+        }
+    }
+
+    None
+}
+
 fn scan_frame(data: &[u8], family: u8) -> ScanResult {
     if data.len() < REPORT_LEN {
         return ScanResult::None;
@@ -305,7 +358,7 @@ mod tests {
 
     use openjazz_protocol::{Frame, REPORT_LEN, STATUS_OK};
 
-    use super::{HidCandidate, Link, ScanResult, scan_frame, sort_candidates};
+    use super::{HidCandidate, Link, ScanResult, scan_any_frame, scan_frame, sort_candidates};
 
     fn candidate(vendor_id: u16, product_id: u16, interface_number: i32) -> HidCandidate {
         HidCandidate {
@@ -366,6 +419,35 @@ mod tests {
         bytes[31] = 0xff;
 
         assert!(matches!(scan_frame(&bytes, 0x10), ScanResult::Invalid(_)));
+    }
+
+    #[test]
+    fn scans_any_valid_frame() {
+        let frame = Frame::reply(0xc0, STATUS_OK, &[]).expect("frame");
+
+        let parsed = scan_any_frame(frame.as_bytes()).expect("frame must be found");
+        assert_eq!(parsed, frame);
+    }
+
+    #[test]
+    fn scan_any_skips_zero_and_invalid_frames() {
+        assert!(scan_any_frame(&[0u8; REPORT_LEN]).is_none());
+
+        let mut bytes = *Frame::reply(0x10, STATUS_OK, &[])
+            .expect("frame")
+            .as_bytes();
+        bytes[31] = 0xff;
+        assert!(scan_any_frame(&bytes).is_none());
+    }
+
+    #[test]
+    fn scan_any_tolerates_leading_report_id() {
+        let frame = Frame::reply(0x10, STATUS_OK, &[0x01]).expect("frame");
+        let mut data = vec![0u8; REPORT_LEN + 1];
+        data[1..].copy_from_slice(frame.as_bytes());
+
+        let parsed = scan_any_frame(&data).expect("frame must be found");
+        assert_eq!(parsed, frame);
     }
 
     #[test]
