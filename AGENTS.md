@@ -40,6 +40,7 @@ Run these before every commit. If a command cannot run, say which one and why.
 - Check the device identity before writing. Do not send settings to an unknown device.
 - Preserve unknown bytes in read-modify-write operations.
 - `raw` must require explicit `--confirm` and must validate length and checksum.
+- GET queries may be retried. Never blindly retry a SET command, because it may have applied even when the reply was lost.
 - Prefer the wired link when both the cable and the receiver are present.
 - The receiver only answers some commands while the mouse is awake. Retry empty replies and tell the user to move the mouse.
 

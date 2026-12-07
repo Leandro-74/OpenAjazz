@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `openjazzctl read` and `openjazzctl info` for raw settings reads.
 - `openjazzctl watch` and the confirm-gated `openjazzctl raw`.
 - Read-only codecs for polling rate, DPI table, DPI colours and power settings.
+- GET retries for empty replies and sleep status frames, with a mock transport.
+- Hardware verification of `watch` and `raw`.
 
 ### Changed
 

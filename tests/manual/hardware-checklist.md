@@ -36,6 +36,13 @@ and, once write support exists, the write/read-back/restore cycle.
 - [ ] `openjazzctl probe` shows `Wireless connected: yes`.
 - [ ] Baseline saved with `openjazzctl info --timeout 2000 > captures/baseline.txt`.
 
+## Research commands
+
+- [ ] `openjazzctl raw` without `--confirm` refuses to send.
+- [ ] Start `openjazzctl watch --count 1 --timeout 5000` in one terminal.
+- [ ] In another terminal, run `openjazzctl raw --confirm "10 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00"`.
+- [ ] `watch` prints the `0x10` reply.
+
 ## Read-only checks
 
 Run:

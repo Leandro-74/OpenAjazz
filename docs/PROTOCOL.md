@@ -219,6 +219,15 @@ public notes disagree about their layouts.
 - The hardware probe confirmed that this write path works.
 - Reads return 32 bytes. The core also tolerates a leading report ID and scans
   for a valid frame.
+- GET queries retry empty replies and status `0x02` up to three times with a
+  150 ms backoff. The last status frame is returned when every attempt fails.
+
+## Research commands
+
+`openjazzctl watch` only reads reports. `openjazzctl raw` validates the 32-byte
+length and the checksum and requires `--confirm`. On 2026-12-07, `watch` captured
+the `0x10` reply produced by a `raw` GET request, confirming both paths on
+hardware.
 
 ## Open questions
 

@@ -15,8 +15,10 @@ documents the capture and hardware validation procedures.
 - `openjazzctl list` identifies interface 2.
 - `openjazzctl probe` reads the `0x10` device information over the receiver.
 - `openjazzctl read` and `openjazzctl info` print raw replies.
-- `openjazzctl watch` and the confirm-gated `openjazzctl raw` are implemented;
-  hardware verification is pending.
+- `openjazzctl watch` and the confirm-gated `openjazzctl raw` are implemented
+  and verified on hardware.
+- GET queries retry empty replies and sleep status frames three times with a
+  short backoff. A mock transport covers the retry and scan paths.
 - Read-only codecs are implemented for polling rate, DPI table, DPI colours and
   power. They are pending hardware confirmation.
 - The GUI is intentionally absent.
@@ -48,8 +50,7 @@ documents the capture and hardware validation procedures.
 ## Next steps
 
 - #3: finish the read-only `info` pass when the mouse is awake.
-- #5: implement the typed settings parsers and write/read-back commands.
-- #6: add retries, sleep handling and the `watch`/`raw` commands.
+- #5: validate the typed parsers and add the write/read-back commands.
 - GUI: scope a separate issue after the backend is validated.
 
 ## Blockers

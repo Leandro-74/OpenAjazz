@@ -8,6 +8,9 @@ use openjazz_protocol::{
 
 use crate::{Error, ids};
 
+const RETRY_ATTEMPTS: usize = 3;
+const RETRY_DELAY: Duration = Duration::from_millis(150);
+
 /// Physical link used by the device.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Link {
@@ -160,14 +163,31 @@ pub fn open_device(candidate: &HidCandidate) -> Result<Device, Error> {
     let handle = api.open_path(&candidate.path)?;
 
     Ok(Device {
-        handle,
+        transport: Box::new(HidTransport(handle)),
         candidate: candidate.clone(),
     })
 }
 
+trait Transport: Send {
+    fn write(&self, packet: &[u8]) -> Result<usize, Error>;
+    fn read_timeout(&self, buffer: &mut [u8], timeout: i32) -> Result<usize, Error>;
+}
+
+struct HidTransport(HidDevice);
+
+impl Transport for HidTransport {
+    fn write(&self, packet: &[u8]) -> Result<usize, Error> {
+        Ok(self.0.write(packet)?)
+    }
+
+    fn read_timeout(&self, buffer: &mut [u8], timeout: i32) -> Result<usize, Error> {
+        Ok(self.0.read_timeout(buffer, timeout)?)
+    }
+}
+
 /// An open configuration interface.
 pub struct Device {
-    handle: HidDevice,
+    transport: Box<dyn Transport>,
     candidate: HidCandidate,
 }
 
@@ -194,10 +214,33 @@ impl Device {
 
     /// Sends a GET request and returns any matching reply, including error
     /// status frames. Useful for diagnostics.
+    ///
+    /// Retries empty replies and non-success status frames with a short
+    /// backoff. The last status frame is returned when every attempt fails.
     pub fn query_frame(&self, family: u8, timeout: Duration) -> Result<Frame, Error> {
         let request = Frame::get(family);
-        self.write_frame(&request)?;
-        self.read_frame(family, timeout)
+        let mut last_frame = None;
+
+        for attempt in 0..RETRY_ATTEMPTS {
+            self.write_frame(&request)?;
+
+            match self.read_frame(family, timeout) {
+                Ok(frame) => {
+                    if frame.status() == STATUS_OK || attempt + 1 == RETRY_ATTEMPTS {
+                        return Ok(frame);
+                    }
+
+                    last_frame = Some(frame);
+                    std::thread::sleep(RETRY_DELAY);
+                }
+                Err(Error::Timeout) if attempt + 1 < RETRY_ATTEMPTS => {
+                    std::thread::sleep(RETRY_DELAY);
+                }
+                Err(error) => return Err(error),
+            }
+        }
+
+        last_frame.ok_or(Error::Timeout)
     }
 
     /// Reads the next valid report on the configuration interface, regardless
@@ -215,7 +258,7 @@ impl Device {
             let timeout_ms = i32::try_from(remaining.as_millis())
                 .unwrap_or(i32::MAX)
                 .max(1);
-            let read = self.handle.read_timeout(&mut buffer, timeout_ms)?;
+            let read = self.transport.read_timeout(&mut buffer, timeout_ms)?;
             if read == 0 {
                 continue;
             }
@@ -243,7 +286,7 @@ impl Device {
         let mut packet = [0u8; REPORT_LEN + 1];
         packet[1..].copy_from_slice(frame.as_bytes());
 
-        let written = self.handle.write(&packet)?;
+        let written = self.transport.write(&packet)?;
         if written != packet.len() {
             return Err(Error::UnexpectedReply(format!(
                 "short HID write: {written} of {} bytes",
@@ -273,7 +316,7 @@ impl Device {
             let timeout_ms = i32::try_from(remaining.as_millis())
                 .unwrap_or(i32::MAX)
                 .max(1);
-            let read = self.handle.read_timeout(&mut buffer, timeout_ms)?;
+            let read = self.transport.read_timeout(&mut buffer, timeout_ms)?;
             if read == 0 {
                 continue;
             }
@@ -354,11 +397,78 @@ fn scan_frame(data: &[u8], family: u8) -> ScanResult {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::VecDeque;
     use std::ffi::CString;
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
 
     use openjazz_protocol::{Frame, REPORT_LEN, STATUS_OK};
 
-    use super::{HidCandidate, Link, ScanResult, scan_any_frame, scan_frame, sort_candidates};
+    use super::{
+        Device, HidCandidate, Link, ScanResult, Transport, scan_any_frame, scan_frame,
+        sort_candidates,
+    };
+    use crate::Error;
+
+    enum MockRead {
+        Data(Vec<u8>),
+        Timeout,
+    }
+
+    struct MockState {
+        reads: Mutex<VecDeque<MockRead>>,
+        writes: Mutex<Vec<Vec<u8>>>,
+    }
+
+    #[derive(Clone)]
+    struct MockTransport {
+        state: Arc<MockState>,
+    }
+
+    impl MockTransport {
+        fn new(reads: impl IntoIterator<Item = MockRead>) -> Self {
+            Self {
+                state: Arc::new(MockState {
+                    reads: Mutex::new(reads.into_iter().collect()),
+                    writes: Mutex::new(Vec::new()),
+                }),
+            }
+        }
+
+        fn write_count(&self) -> usize {
+            self.state.writes.lock().expect("writes").len()
+        }
+    }
+
+    impl Transport for MockTransport {
+        fn write(&self, packet: &[u8]) -> Result<usize, Error> {
+            self.state
+                .writes
+                .lock()
+                .expect("writes")
+                .push(packet.to_vec());
+
+            Ok(packet.len())
+        }
+
+        fn read_timeout(&self, buffer: &mut [u8], timeout: i32) -> Result<usize, Error> {
+            match self.state.reads.lock().expect("reads").pop_front() {
+                Some(MockRead::Data(data)) => {
+                    buffer[..data.len()].copy_from_slice(&data);
+                    Ok(data.len())
+                }
+                Some(MockRead::Timeout) => {
+                    if timeout > 0 {
+                        std::thread::sleep(Duration::from_millis(
+                            u64::from(timeout.unsigned_abs()) + 5,
+                        ));
+                    }
+                    Ok(0)
+                }
+                None => Ok(0),
+            }
+        }
+    }
 
     fn candidate(vendor_id: u16, product_id: u16, interface_number: i32) -> HidCandidate {
         HidCandidate {
@@ -369,6 +479,21 @@ mod tests {
             path: CString::new(format!("/dev/hidraw{interface_number}")).expect("path"),
             link: Link::from_ids(vendor_id, product_id).expect("link"),
         }
+    }
+
+    fn device_with(mock: &MockTransport) -> Device {
+        Device {
+            transport: Box::new(mock.clone()),
+            candidate: candidate(0x249a, 0x5c2f, 2),
+        }
+    }
+
+    fn sleep_frame(family: u8) -> Frame {
+        let mut bytes = [0u8; REPORT_LEN];
+        bytes[0] = family;
+        bytes[1] = 0x02;
+        bytes[2] = 0xff;
+        Frame::from_bytes(bytes).expect("frame")
     }
 
     #[test]
@@ -419,6 +544,80 @@ mod tests {
         bytes[31] = 0xff;
 
         assert!(matches!(scan_frame(&bytes, 0x10), ScanResult::Invalid(_)));
+    }
+
+    #[test]
+    fn query_retries_sleep_status() {
+        let success = Frame::reply(0x12, STATUS_OK, &[0x01]).expect("frame");
+        let mock = MockTransport::new([
+            MockRead::Data(sleep_frame(0x12).as_bytes().to_vec()),
+            MockRead::Data(success.as_bytes().to_vec()),
+        ]);
+        let device = device_with(&mock);
+
+        let reply = device
+            .query(0x12, Duration::from_millis(100))
+            .expect("reply");
+
+        assert_eq!(reply, success);
+        assert_eq!(mock.write_count(), 2);
+    }
+
+    #[test]
+    fn query_frame_returns_last_sleep_status() {
+        let mock = MockTransport::new([
+            MockRead::Data(sleep_frame(0x13).as_bytes().to_vec()),
+            MockRead::Data(sleep_frame(0x13).as_bytes().to_vec()),
+            MockRead::Data(sleep_frame(0x13).as_bytes().to_vec()),
+        ]);
+        let device = device_with(&mock);
+
+        let reply = device
+            .query_frame(0x13, Duration::from_millis(100))
+            .expect("frame");
+
+        assert_eq!(reply.status(), 0x02);
+        assert_eq!(mock.write_count(), 3);
+    }
+
+    #[test]
+    fn query_retries_timeout() {
+        let success = Frame::reply(0x12, STATUS_OK, &[0x02]).expect("frame");
+        let mock = MockTransport::new([
+            MockRead::Timeout,
+            MockRead::Timeout,
+            MockRead::Data(success.as_bytes().to_vec()),
+        ]);
+        let device = device_with(&mock);
+
+        let reply = device
+            .query(0x12, Duration::from_millis(25))
+            .expect("reply");
+
+        assert_eq!(reply, success);
+        assert_eq!(mock.write_count(), 3);
+    }
+
+    #[test]
+    fn read_any_returns_unsolicited_frame() {
+        let unsolicited = Frame::reply(0xc0, STATUS_OK, &[]).expect("frame");
+        let mock = MockTransport::new([MockRead::Data(unsolicited.as_bytes().to_vec())]);
+        let device = device_with(&mock);
+
+        let frame = device.read_any(Duration::from_millis(100)).expect("frame");
+
+        assert_eq!(frame, unsolicited);
+    }
+
+    #[test]
+    fn read_any_times_out() {
+        let mock = MockTransport::new([MockRead::Timeout]);
+        let device = device_with(&mock);
+
+        assert!(matches!(
+            device.read_any(Duration::from_millis(5)),
+            Err(Error::Timeout)
+        ));
     }
 
     #[test]

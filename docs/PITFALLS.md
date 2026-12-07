@@ -100,6 +100,12 @@ Read the device information and sensor ID first. The AJ179 V2 Max is advertised
 as a 12,000 DPI class device, but the encoding and the accepted range must be
 confirmed on hardware.
 
+## Retrying GETs
+
+GET queries retry empty replies and status `0x02` up to three times with a short
+backoff. This is safe because a GET has no side effects. Do not blindly retry a
+SET command: the device may have applied it even when the reply was lost.
+
 ## Raw reports
 
 `openjazzctl raw` validates the report length and checksum, but it does not
