@@ -43,6 +43,10 @@ pub enum ProtocolError {
     /// The device returned a status other than success.
     #[error("device reported status {0:#04x}")]
     DeviceStatus(u8),
+
+    /// A field contains a value that the codec does not know.
+    #[error("unknown {field} value {value:#04x}")]
+    UnknownValue { field: &'static str, value: u8 },
 }
 
 /// One 32-byte configuration report.

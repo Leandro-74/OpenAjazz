@@ -17,6 +17,8 @@ documents the capture and hardware validation procedures.
 - `openjazzctl read` and `openjazzctl info` print raw replies.
 - `openjazzctl watch` and the confirm-gated `openjazzctl raw` are implemented;
   hardware verification is pending.
+- Read-only codecs are implemented for polling rate, DPI table, DPI colours and
+  power. They are pending hardware confirmation.
 - The GUI is intentionally absent.
 
 ## Hardware evidence

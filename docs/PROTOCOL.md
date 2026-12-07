@@ -11,6 +11,8 @@ Setting commands remain hypotheses until captured and validated.
   hardware fixture.
 - `openjazzctl list` identifies interface 2 at `/dev/hidraw4`.
 - `openjazzctl probe` reads the device information over the 2.4 GHz receiver.
+- Read-only codecs are implemented for polling rate, DPI table, DPI colours and
+  power settings. They are not hardware-confirmed yet.
 - No setting has been written to the mouse yet.
 
 ## Device and interface
@@ -152,6 +154,63 @@ The `0x10` reply payload is expected to contain:
 | `0x0d` | SET | `0x01` | Reset polling rate | Unconfirmed |
 | `0x0e` | SET | `0x01` | Reset lighting | Unconfirmed |
 | `0x0f` | SET | `0x01` | Factory reset | Unconfirmed |
+
+## Settings reply codecs (hypothesis)
+
+Read-only codecs are implemented for the most stable layouts. They are not
+confirmed on hardware yet. `openjazzctl info` always prints the raw payload and
+adds the parsed values with an `experimental` label.
+
+### `0x12` polling rate
+
+`payload[0]` is the interval in milliseconds:
+
+| Value | Rate |
+| --- | --- |
+| `0x08` | 125 Hz |
+| `0x04` | 250 Hz |
+| `0x02` | 500 Hz |
+| `0x01` | 1000 Hz |
+
+### `0x13` DPI table
+
+`payload[0]` packs the active stage and the stage count:
+
+```text
+(active_stage << 4) | stage_count
+```
+
+`active_stage` is zero-based. `stage_count` is expected to be 1 through 6.
+`payload[1..25]` stores six stages of four bytes:
+
+```text
+X_lo X_hi Y_lo Y_hi
+```
+
+The values are little-endian raw units. The DPI scaling is not confirmed for
+sensor ID `0x11`. The CLI prints the raw values and does not claim a DPI number.
+
+### `0x14` DPI stage colours
+
+`payload[0..18]` stores six RGB triples in stage order:
+
+```text
+R G B | R G B | R G B | R G B | R G B | R G B
+```
+
+### `0x17` power settings
+
+`payload[0..4]` is expected to contain:
+
+| Byte | Meaning |
+| --- | --- |
+| 0 | Sleep timer in 10-second units |
+| 1 | Wake on movement |
+| 2 | Turn the light off when idle |
+| 3 | Button debounce in milliseconds |
+
+The lighting (`0x15`) and sensor (`0x16`) replies are still raw because the
+public notes disagree about their layouts.
 
 ## HIDAPI details
 

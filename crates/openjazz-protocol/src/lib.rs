@@ -10,10 +10,15 @@
 
 mod commands;
 mod frame;
+mod settings;
 
 pub use commands::{DEVICE_INFO_FAMILY, DeviceInfo};
 pub use frame::{
     Frame, GET_MODE, ProtocolError, SET_MODE, STATUS_ASLEEP, STATUS_NO_MOUSE, STATUS_OK, checksum,
+};
+pub use settings::{
+    DPI_COLORS_FAMILY, DPI_TABLE_FAMILY, DpiColors, DpiStage, DpiTable, POWER_FAMILY, PowerState,
+    REPORT_RATE_FAMILY, ReportRate, Rgb,
 };
 
 /// Length of a configuration report, in bytes.

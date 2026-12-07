@@ -88,6 +88,12 @@ than displaying the previous value as if the write failed.
 When both the cable and the receiver are connected, prefer the wired link for
 writes. Some settings are less reliable over the receiver.
 
+## DPI values are raw until confirmed
+
+The `0x13` reply stores raw 16-bit values. Public notes say DPI = raw * 100 on a
+different sensor. Sensor ID `0x11` may use another scale. Print the raw values
+and compare them with the official software before applying any conversion.
+
 ## Do not guess the DPI maximum
 
 Read the device information and sensor ID first. The AJ179 V2 Max is advertised

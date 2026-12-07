@@ -3,7 +3,9 @@ use std::time::Duration;
 use clap::{Parser, Subcommand};
 use openjazz_core::{Device, Error, find_supported, list_hid_devices, open_device};
 use openjazz_protocol::{
-    DEVICE_INFO_FAMILY, DeviceInfo, Frame, REPORT_LEN, STATUS_ASLEEP, STATUS_NO_MOUSE, STATUS_OK,
+    DEVICE_INFO_FAMILY, DPI_COLORS_FAMILY, DPI_TABLE_FAMILY, DeviceInfo, DpiColors, DpiTable,
+    Frame, POWER_FAMILY, PowerState, REPORT_LEN, REPORT_RATE_FAMILY, ReportRate, STATUS_ASLEEP,
+    STATUS_NO_MOUSE, STATUS_OK,
 };
 
 const INFO_FAMILIES: [u8; 8] = [0x10, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x20];
@@ -187,11 +189,7 @@ fn read(family: u8, timeout: u64) -> Result<(), Error> {
     println!("Request: {}", hex(request.as_bytes()));
     print_reply(&reply);
 
-    if family == DEVICE_INFO_FAMILY
-        && let Ok(info) = DeviceInfo::parse(&reply)
-    {
-        print_device_info(&info);
-    }
+    print_parsed(family, &reply);
 
     Ok(())
 }
@@ -212,16 +210,15 @@ fn info(timeout: u64) -> Result<(), Error> {
                     failures += 1;
                 }
 
+                print_parsed(family, &reply);
+
                 if family == DEVICE_INFO_FAMILY
                     && let Ok(info) = DeviceInfo::parse(&reply)
+                    && !info.wireless_connected
                 {
-                    print_device_info(&info);
-
-                    if !info.wireless_connected {
-                        println!(
-                            "note: the mouse reports that it is idle; move it for the remaining queries."
-                        );
-                    }
+                    println!(
+                        "note: the mouse reports that it is idle; move it for the remaining queries."
+                    );
                 }
             }
             Err(error) => {
@@ -326,6 +323,73 @@ fn print_reply(reply: &Frame) {
     );
     println!("Declared payload length: {}", reply.reply_payload_len());
     println!("Payload: {}", hex(reply.meaningful_payload()));
+}
+
+fn print_parsed(family: u8, reply: &Frame) {
+    match family {
+        DEVICE_INFO_FAMILY => {
+            if let Ok(info) = DeviceInfo::parse(reply) {
+                print_device_info(&info);
+            }
+        }
+        REPORT_RATE_FAMILY => {
+            if let Ok(rate) = ReportRate::parse(reply) {
+                println!("Parsed (experimental): {} Hz", rate.hz());
+            }
+        }
+        DPI_TABLE_FAMILY => {
+            if let Ok(table) = DpiTable::parse(reply) {
+                print_dpi_table(&table);
+            }
+        }
+        DPI_COLORS_FAMILY => {
+            if let Ok(colors) = DpiColors::parse(reply) {
+                print_dpi_colors(&colors);
+            }
+        }
+        POWER_FAMILY => {
+            if let Ok(power) = PowerState::parse(reply) {
+                print_power(&power);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn print_dpi_table(table: &DpiTable) {
+    println!(
+        "Parsed (experimental): active stage {} of {}, {} stages",
+        table.active_stage + 1,
+        DpiTable::STAGE_COUNT,
+        table.stage_count
+    );
+
+    for (index, stage) in table.stages.iter().enumerate() {
+        println!(
+            "  stage {}: raw x={} y={} (DPI scaling unconfirmed)",
+            index + 1,
+            stage.x,
+            stage.y
+        );
+    }
+}
+
+fn print_dpi_colors(colors: &DpiColors) {
+    println!("Parsed (experimental):");
+
+    for (index, color) in colors.0.iter().enumerate() {
+        println!("  stage {}: {}", index + 1, color.hex());
+    }
+}
+
+fn print_power(power: &PowerState) {
+    println!(
+        "Parsed (experimental): sleep raw {} (x10 s), wake on move {}, light off idle {}, debounce {} ms",
+        power.sleep_units,
+        yes_no(power.wake_on_move),
+        yes_no(power.light_off_on_idle),
+        power.debounce_ms
+    );
 }
 
 fn print_device_info(info: &DeviceInfo) {
