@@ -1,0 +1,15 @@
+/target
+**/*.rs.bk
+
+# Local environment and secrets
+.env
+
+# Reverse engineering captures and extracted installers
+captures/
+*.pcap
+*.pcapng
+
+# Editor and tooling
+.idea/
+.vscode/
+.cache/

@@ -1,0 +1,17 @@
+[package]
+name = "openjazz-core"
+description = "HID transport and device access for AJAZZ gaming mice"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+hidapi.workspace = true
+openjazz-protocol = { path = "../openjazz-protocol" }
+thiserror.workspace = true

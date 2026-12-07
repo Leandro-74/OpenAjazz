@@ -1,0 +1,15 @@
+# OpenAjazz: grant the active local session access to the AJAZZ AJ179 V2 Max
+# configuration interfaces. TAG+="uaccess" relies on systemd-logind.
+#
+# Install:
+#   sudo install -Dm644 packaging/99-openjazz.rules /etc/udev/rules.d/99-openjazz.rules
+#   sudo udevadm control --reload-rules
+#   sudo udevadm trigger
+
+# 2.4 GHz receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="249a", ATTRS{idProduct}=="5c2f", TAG+="uaccess"
+
+# USB cable modes
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="248a", ATTRS{idProduct}=="5c2e", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="248a", ATTRS{idProduct}=="5d2e", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="248a", ATTRS{idProduct}=="5e2e", TAG+="uaccess"

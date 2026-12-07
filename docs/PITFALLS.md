@@ -1,0 +1,74 @@
+# Pitfalls
+
+Curated lessons from the device and the protocol. Add an entry when a bug or a
+surprise costs time.
+
+## Interface discovery
+
+The configuration interface uses generic desktop usage page `0x01` and usage
+`0x00`. Do not reuse the vendor-specific usage-page heuristic from the HuskyNext
+keyboard project. Match the known VID/PID and interface number 2.
+
+## hidraw numbers are not stable
+
+The receiver exposes three HID interfaces and the kernel assigns
+`/dev/hidrawN` dynamically. Never hardcode a path. Enumerate with `hidapi` and
+match on VID, PID and interface number.
+
+## Permissions
+
+The configuration node is `root:root 0600` by default. Install
+`packaging/99-openjazz.rules` and reconnect the device. `TAG+="uaccess"` grants
+access to the active local session without opening the device to every user.
+
+## Report ID on Linux
+
+The interface has no report ID and the report is 32 bytes. `hidapi` may require
+a leading `0x00` report ID byte depending on the backend. Verify the write path
+with a read-only query before sending settings. Document the result in
+`docs/PROTOCOL.md`.
+
+## Mouse sleep
+
+Over the 2.4 GHz receiver, only the identity query may be answered while the
+mouse is asleep. Empty or status `0x02` replies mean "move the mouse". Retry
+after a short delay instead of showing zero values as real settings.
+
+## Unsolicited status frames
+
+The receiver can push frames that start with `0xc0`. They are not replies to the
+current command. Match replies by the command byte and status, and ignore or
+surface unsolicited frames separately.
+
+## Public protocol notes disagree
+
+The public notes differ on:
+
+- battery source (`0x20` versus the `0x10` reply);
+- button-table size (6 versus 9 slots);
+- sensor ID and DPI encoding;
+- reply byte semantics.
+
+Treat them as hypotheses. Captures and read-back win. Record the resolution in
+`docs/PROTOCOL.md`.
+
+## Stale reads after a write
+
+Some settings do not read back immediately. A short delay and a retry are safer
+than displaying the previous value as if the write failed.
+
+## Prefer the cable
+
+When both the cable and the receiver are connected, prefer the wired link for
+writes. Some settings are less reliable over the receiver.
+
+## Do not guess the DPI maximum
+
+Read the device information and sensor ID first. The AJ179 V2 Max is advertised
+as a 12,000 DPI class device, but the encoding and the accepted range must be
+confirmed on hardware.
+
+## Firmware updates
+
+Firmware update commands are out of scope. Do not reverse engineer or expose
+them.
