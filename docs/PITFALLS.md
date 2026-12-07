@@ -37,11 +37,19 @@ a report ID byte in `write`, even for unnumbered devices. The core writes 33
 bytes: a leading `0x00` followed by the 32-byte report. Reads are normalised by
 scanning for a valid 32-byte frame, so a leading report ID is tolerated.
 
+Confirmed on hardware on 2026-12-07: the 33-byte write works and the read
+returns 32 bytes.
+
 ## Mouse sleep
 
 Over the 2.4 GHz receiver, only the identity query may be answered while the
 mouse is asleep. Empty or status `0x02` replies mean "move the mouse". Retry
 after a short delay instead of showing zero values as real settings.
+
+The `0x10` reply is cached by the receiver. It still contains the device ID and
+battery while the mouse is idle, but payload byte 10 switches to `0x00`. Treat
+that byte as a live connection flag; do not use the presence of a `0x10` reply
+as proof that the mouse is awake.
 
 ## Unsolicited status frames
 
@@ -58,8 +66,14 @@ The public notes differ on:
 - sensor ID and DPI encoding;
 - reply byte semantics.
 
-Treat them as hypotheses. Captures and read-back win. Record the resolution in
-`docs/PROTOCOL.md`.
+The hardware probe resolved the reply semantics and the battery location for
+this firmware: `0x10` payload byte 9 is the battery percentage, and reply byte 3
+is the payload length. The sensor ID is `0x11`, not the `0x95` from the public
+notes, and the capability byte is `0x01`, which does not match the public
+polling-rate mapping. Treat the remaining claims as hypotheses.
+
+Treat all public notes as hypotheses. Captures and read-back win. Record the
+resolution in `docs/PROTOCOL.md`.
 
 ## Stale reads after a write
 

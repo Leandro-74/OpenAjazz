@@ -45,6 +45,30 @@ Report descriptor of interface 2:
 This confirms generic desktop usage and 32-byte input/output reports. It does not
 confirm any command family.
 
+### 2026-12-07: `0x10` hardware probe
+
+After installing the udev rule, `openjazzctl probe` captured this reply over the
+2.4 GHz receiver:
+
+```text
+10 00 01 0b 4e 36 32 35 84 01 11 01 00 43 01 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 c6
+```
+
+This confirms:
+
+- 32-byte reports with no report ID.
+- Reply byte 2 is `0x01`.
+- Reply byte 3 is the payload length (`0x0b` = 11).
+- The checksum covers bytes 4 through 30 (`0xc6`).
+- Device ID `N625`, firmware bytes `84 01`, sensor ID `0x11`, capability byte
+  `0x01`, not charging, battery 67%, wireless mouse connected.
+- HIDAPI accepts a 33-byte write with a leading `0x00` report ID.
+
+A second probe while the mouse was idle returned the same payload except byte 10
+was `0x00` and the checksum was `0xc5`. The receiver still answers the cached
+information, and byte 10 is a live connection flag.
+
 ## Capture plan
 
 Capture one action at a time, with 3-5 second gaps:
@@ -76,10 +100,17 @@ Record only the facts needed for detection and capabilities.
 
 ## Known discrepancies to resolve
 
-- Battery source (`0x20` versus the `0x10` reply).
-- Meaning of bytes 2 and 3 in requests and replies.
+Resolved on 2026-12-07:
+
+- Battery location: `0x10` payload byte 9.
+- Reply bytes 2 and 3: `0x01` and payload length.
+
+Still open:
+
+- Whether `0x20` returns receiver firmware or battery.
 - Button table size (6 versus 9 slots).
-- Sensor ID and DPI encoding.
+- Sensor name for ID `0x11` and its DPI encoding.
+- Meaning of the capability byte `0x01`.
 - Supported lighting modes.
 - Whether the button table is readable.
 

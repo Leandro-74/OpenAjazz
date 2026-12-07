@@ -16,3 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `0x10` device-information reply parsing.
 - HID discovery by VID/PID and interface number 2.
 - `openjazzctl list` and `openjazzctl probe`.
+
+### Changed
+
+- Confirmed the `0x10` reply, checksum, HIDAPI write path and device information
+  on an AJAZZ AJ179 V2 Max.

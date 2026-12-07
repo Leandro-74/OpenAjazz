@@ -21,7 +21,7 @@ O primeiro dispositivo suportado é o **AJAZZ AJ179 V2 Max**. O projeto está em
 ## Estado
 
 - [x] Workspace Rust, documentação, CI e regra udev.
-- [ ] Detecção e informações do dispositivo.
+- [x] Detecção e informações do dispositivo.
 - [ ] DPI, taxa de polling, iluminação, sensor e energia.
 - [ ] Validação de leitura de volta no hardware real.
 - [ ] Interface nativa em iced.
@@ -78,6 +78,21 @@ openjazzctl --version
 ```
 
 `openjazzctl list` mostra as interfaces HID suportadas sem abrir o dispositivo. `openjazzctl probe` lê as informações do dispositivo sem alterar nenhuma configuração.
+
+```text
+$ openjazzctl probe
+Device: 249a:5c2f interface 2 (2.4 GHz receiver)
+Path:   /dev/hidraw4
+Device ID: N625
+Firmware bytes: 84 01
+Sensor ID: 0x11
+Capability byte: 0x01
+Charging: no
+Battery: 67%
+Wireless connected: yes
+```
+
+A saída acima omite as linhas do pedido e da resposta brutos.
 
 Os demais comandos estão sendo implementados:
 

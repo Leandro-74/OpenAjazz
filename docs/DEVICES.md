@@ -4,7 +4,7 @@
 
 | Model | Device ID | 2.4 GHz | USB cable | Configuration interface | Status |
 | --- | --- | --- | --- | --- | --- |
-| AJAZZ AJ179 V2 Max | `N625` (to confirm) | `249a:5c2f` | `248a:5c2e`, `248a:5d2e`, `248a:5e2e` | 2 | USB descriptor and interface detection confirmed; `0x10` reply pending hardware probe |
+| AJAZZ AJ179 V2 Max | `N625` | `249a:5c2f` | `248a:5c2e`, `248a:5d2e`, `248a:5e2e` | 2 | USB descriptor, interface detection and `0x10` reply confirmed |
 
 ## Detection
 
@@ -19,10 +19,10 @@ page matching is not enough.
 
 ## Capability status
 
-No setting has been validated on hardware yet. The status will change as each
-command is captured and read back:
+Device information and battery have been validated on hardware. The remaining
+settings will change as each command is captured and read back:
 
-- [ ] Device information and battery.
+- [x] Device information and battery.
 - [ ] DPI stages and colours.
 - [ ] Polling rate.
 - [ ] Lighting.
@@ -30,6 +30,22 @@ command is captured and read back:
 - [ ] Power.
 - [ ] Buttons and macros (later).
 - [ ] Profiles (later).
+
+## Hardware snapshot
+
+Captured on 2026-12-07 over the 2.4 GHz receiver:
+
+- Device ID: `N625`.
+- Firmware bytes: `84 01`.
+- Sensor ID: `0x11`.
+- Capability byte: `0x01`.
+- Battery: 67%, not charging.
+- Wireless mouse connected: yes while awake. A later probe returned `0x00`,
+  confirming that this is a live flag. The receiver still answers with cached
+  information while the mouse is idle.
+
+The firmware version format, the sensor name and the capability-byte meaning are
+still unconfirmed.
 
 ## Adding a model
 

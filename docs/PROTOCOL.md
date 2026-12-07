@@ -1,23 +1,24 @@
 # AJAZZ AJ179 V2 Max Protocol
 
-Status: **draft**. Only the USB descriptor is confirmed. The wire format below is
-the working hypothesis until the first captures and read-back checks on real
-hardware.
+Status: **partially confirmed**. The framing, checksum, GET request and the
+`0x10` device-information reply were confirmed on hardware on 2026-12-07.
+Setting commands remain hypotheses until captured and validated.
 
 ## Implementation status
 
 - `Frame` builder/parser and checksum validation are implemented.
-- The `0x10` device-information reply parser is implemented.
+- The `0x10` device-information reply parser is implemented and tested against a
+  hardware fixture.
 - `openjazzctl list` identifies interface 2 at `/dev/hidraw4`.
-- `openjazzctl probe` is ready, but the hardware reply has not been recorded
-  yet because the udev rule is not installed.
+- `openjazzctl probe` reads the device information over the 2.4 GHz receiver.
+- No setting has been written to the mouse yet.
 
 ## Device and interface
 
 | Item | Value |
 | --- | --- |
 | Device | AJAZZ AJ179 V2 Max |
-| Device ID | `N625` (to confirm) |
+| Device ID | `N625` (confirmed) |
 | 2.4 GHz receiver | `249a:5c2f` |
 | USB cable | `248a:5c2e`, `248a:5d2e`, `248a:5e2e` |
 | Configuration interface | USB interface 2 |
@@ -29,88 +30,136 @@ hardware.
 The receiver exposes three HID interfaces. The first two are boot mouse and boot
 keyboard. The third is the configuration interface used here.
 
-## Report layout
+## Confirmed framing
 
-Working hypothesis:
+### GET request
+
+A GET request is a 32-byte report with the family in byte 0 and zeroes
+everywhere else:
 
 ```text
-offset  size  meaning
-0       1     command family
-1       1     status (0x00 in requests; 0x00 OK, 0x01 no answer, 0x02 asleep in replies)
-2       1     mode: 0x01 SET, 0x00 GET; macro chunks use (index << 4) | count
-3       1     opcode on SET, meaningful payload length on replies
-4       27    payload, zero padded
-31      1     checksum = sum(bytes 4..=30) & 0xff
+10 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 ```
 
-The public notes disagree about bytes 2 and 3. One describes byte 2 as a chunk
-descriptor and byte 3 as a payload length. That conflicts with SET commands such
-as the DPI table, where byte 3 carries the sub-command `0x25` and the payload is
-27 bytes. The capture phase must settle this.
+### Reply
 
-## Replies
+The reply to the `0x10` GET confirmed the following layout:
 
-- A reply echoes the command family in byte 0.
-- Byte 1 is a status. `0x00` means OK; `0x01` means the receiver could not get an
-  answer from the mouse; `0x02` means the mouse is asleep or not connected.
-- Byte 3 appears to carry the number of meaningful payload bytes.
-- Frames starting with `0xc0` are unsolicited status pushes, not replies.
+```text
+byte 0      command family (0x10)
+byte 1      status (0x00 = OK)
+byte 2      0x01
+byte 3      number of meaningful payload bytes (0x0b = 11)
+bytes 4..30 payload, zero padded
+byte 31     checksum
+```
 
-## Command families
+This resolves the public-notes disagreement: byte 3 is the payload length in a
+reply, while it carries an opcode in a SET request. Byte 2 is `0x00` in a GET
+request and `0x01` in the reply.
 
-All rows below are hypotheses from public protocol notes and must be confirmed.
+### Checksum
 
-| Family | Direction | Opcode | Purpose |
-| --- | --- | --- | --- |
-| `0x10` | GET | - | Device information |
-| `0x11` | GET | - | Button/key table (disputed) |
-| `0x12` | GET | - | Polling rate |
-| `0x13` | GET | - | DPI table |
-| `0x14` | GET | - | DPI stage colours |
-| `0x15` | GET | - | Lighting state |
-| `0x16` | GET | - | Sensor settings |
-| `0x17` | GET | - | Power settings |
-| `0x20` | GET | - | Receiver firmware or battery (disputed) |
-| `0x02` | SET | `0x01` | Polling rate |
-| `0x03` | SET | `0x25` | DPI table |
-| `0x04` | SET | `0x12` | DPI stage colours |
-| `0x05` | SET | varies | Lighting |
-| `0x06` | SET | `0x05` | Sensor settings |
-| `0x07` | SET | `0x04` | Power settings |
-| `0x0d` | SET | `0x01` | Reset polling rate |
-| `0x0e` | SET | `0x01` | Reset lighting |
-| `0x0f` | SET | `0x01` | Factory reset |
+The checksum is the sum of bytes 4 through 30, modulo 256:
 
-## Device information
+```text
+4e + 36 + 32 + 35 + 84 + 01 + 11 + 01 + 00 + 43 + 01 = 0x1c6
+0x1c6 & 0xff = 0xc6
+```
 
-The `0x10` reply is expected to contain:
+## Hardware evidence: `0x10`
+
+Captured on 2026-12-07 over the 2.4 GHz receiver, interface 2:
+
+```text
+Request: 10 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+         00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+Reply:   10 00 01 0b 4e 36 32 35 84 01 11 01 00 43 01 00
+         00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 c6
+```
+
+Parsed values:
+
+| Field | Value | Status |
+| --- | --- | --- |
+| Device ID | `N625` | Confirmed |
+| Firmware bytes | `84 01` | Raw; version format unconfirmed |
+| Sensor ID | `0x11` | ID confirmed; sensor name unconfirmed |
+| Capability byte | `0x01` | Value confirmed; meaning unconfirmed |
+| Charging | no | Confirmed |
+| Battery | 67% | Location confirmed; percentage cross-check pending |
+| Wireless connected | yes while awake | Confirmed live flag |
+
+A second probe about a minute later, while the mouse was idle, returned the same
+bytes except payload byte 10 was `0x00` and the checksum was `0xc5`. The receiver
+still answers the cached `0x10` information. This confirms that payload byte 10
+is a live wireless-connected/awake flag, not a constant.
+
+The USB device descriptor reports `bcdDevice 1.84`. The firmware bytes may be a
+little-endian BCD version (`0x0184` = 1.84), but the CLI prints them raw.
+
+## Device information fields
+
+The `0x10` reply payload is expected to contain:
 
 | Payload byte | Meaning |
 | --- | --- |
-| 0..3 | Device ID, four ASCII bytes (`N625`) |
-| 8..9 | Firmware version (to confirm) |
-| 10 | Sensor ID |
-| 11 | Polling-rate capability |
-| 12 | Charging flag |
-| 13 | Battery percentage |
-| 14 | Wireless mouse connected |
+| 0..3 | Device ID, four ASCII bytes |
+| 4..5 | Firmware bytes, raw |
+| 6 | Sensor ID |
+| 7 | Capability byte, meaning unknown |
+| 8 | Charging flag |
+| 9 | Battery percentage |
+| 10 | Wireless mouse connected |
 
-The battery byte is expected to be a 0-100 percentage. Confirm it against the
-mouse's own status push and the official software.
+## Command families
+
+| Family | Direction | Opcode | Purpose | Status |
+| --- | --- | --- | --- | --- |
+| `0x10` | GET | - | Device information | Confirmed |
+| `0x11` | GET | - | Button/key table (disputed) | Unconfirmed |
+| `0x12` | GET | - | Polling rate | Unconfirmed |
+| `0x13` | GET | - | DPI table | Unconfirmed |
+| `0x14` | GET | - | DPI stage colours | Unconfirmed |
+| `0x15` | GET | - | Lighting state | Unconfirmed |
+| `0x16` | GET | - | Sensor settings | Unconfirmed |
+| `0x17` | GET | - | Power settings | Unconfirmed |
+| `0x20` | GET | - | Receiver firmware or battery (disputed) | Unconfirmed |
+| `0x02` | SET | `0x01` | Polling rate | Unconfirmed |
+| `0x03` | SET | `0x25` | DPI table | Unconfirmed |
+| `0x04` | SET | `0x12` | DPI stage colours | Unconfirmed |
+| `0x05` | SET | varies | Lighting | Unconfirmed |
+| `0x06` | SET | `0x05` | Sensor settings | Unconfirmed |
+| `0x07` | SET | `0x04` | Power settings | Unconfirmed |
+| `0x0d` | SET | `0x01` | Reset polling rate | Unconfirmed |
+| `0x0e` | SET | `0x01` | Reset lighting | Unconfirmed |
+| `0x0f` | SET | `0x01` | Factory reset | Unconfirmed |
+
+## HIDAPI details
+
+- HIDAPI always expects a report ID byte in `write`, even for unnumbered devices.
+  The core writes 33 bytes: `0x00` followed by the 32-byte report.
+- The hardware probe confirmed that this write path works.
+- Reads return 32 bytes. The core also tolerates a leading report ID and scans
+  for a valid frame.
 
 ## Open questions
 
-- Exact meaning of bytes 2 and 3 in requests and replies.
-- Battery source: `0x10` payload byte 9 (wire byte 13) or `0x20`.
-- Sensor ID and DPI encoding for the PAW3311.
+- Firmware version format.
+- Sensor name for ID `0x11`.
+- Meaning of the capability byte `0x01`.
+- Battery percentage cross-check against another source.
+- DPI encoding and range.
 - Supported lighting modes on this model.
 - Whether the button table has 6 or 9 slots.
 - Whether a button-table read-back exists.
-- Report ID handling in `hidapi` on Linux.
+- What `0x20` returns on this firmware.
 
 ## Sources
 
 - USB descriptor captured from the connected receiver on 2026-12-07.
+- Hardware `0x10` probe captured on 2026-12-07.
 - Public notes: [`Rockeyxx/aj179-linux`](https://github.com/Rockeyxx/aj179-linux)
   (MIT) and [`Geovane2dd/Ajazzy`](https://github.com/Geovane2dd/Ajazzy)
   (GPL-3.0), used only as hypotheses. See

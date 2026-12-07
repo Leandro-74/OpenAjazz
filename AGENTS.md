@@ -32,7 +32,9 @@ Run these before every commit. If a command cannot run, say which one and why.
 - USB cable: `248a:5c2e`, `248a:5d2e`, `248a:5e2e`.
 - Configuration interface: USB interface 2.
 - Reports: 32 bytes, no report ID, checksum in the last byte.
+- HIDAPI writes 33 bytes: a leading `0x00` report ID followed by the 32-byte report.
 - The interface descriptor uses generic desktop usage (`0x01`/`0x00`), not a vendor-specific usage page. Discover it by VID/PID and interface number.
+- Firmware bytes, the sensor name and the capability byte are raw until their meaning is confirmed.
 - Never implement firmware updates.
 - Factory reset requires explicit confirmation in the CLI or GUI.
 - Check the device identity before writing. Do not send settings to an unknown device.

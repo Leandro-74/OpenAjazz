@@ -19,8 +19,11 @@ pub struct DeviceInfo {
     pub firmware: [u8; 2],
     /// Sensor identifier reported by the firmware.
     pub sensor_id: u8,
-    /// Polling-rate capability byte.
-    pub rate_capability: u8,
+    /// Capability byte. Its meaning is not confirmed.
+    ///
+    /// Public notes call it a polling-rate capability byte, but the observed
+    /// value (`0x01`) does not match the four rates supported by this model.
+    pub capability: u8,
     /// Whether the mouse reports that it is charging.
     pub charging: bool,
     /// Battery percentage, expected to be 0-100.
@@ -47,7 +50,7 @@ impl DeviceInfo {
             device_id: [payload[0], payload[1], payload[2], payload[3]],
             firmware: [payload[4], payload[5]],
             sensor_id: payload[6],
-            rate_capability: payload[7],
+            capability: payload[7],
             charging: payload[8] != 0,
             battery_percent: payload[9],
             wireless_connected: payload[10] != 0,
@@ -86,9 +89,31 @@ mod tests {
         assert_eq!(info.device_id_ascii().as_deref(), Some("N625"));
         assert_eq!(info.firmware, [0x41, 0x01]);
         assert_eq!(info.sensor_id, 0x95);
-        assert_eq!(info.rate_capability, 0x10);
+        assert_eq!(info.capability, 0x10);
         assert!(!info.charging);
         assert_eq!(info.battery_percent, 87);
+        assert!(info.wireless_connected);
+    }
+
+    #[test]
+    fn parses_hardware_device_info_fixture() {
+        // Captured from an AJAZZ AJ179 V2 Max on 2026-12-07 over the 2.4 GHz
+        // receiver (249a:5c2f, interface 2).
+        let frame = Frame::from_bytes([
+            0x10, 0x00, 0x01, 0x0b, 0x4e, 0x36, 0x32, 0x35, 0x84, 0x01, 0x11, 0x01, 0x00, 0x43,
+            0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0xc6,
+        ])
+        .expect("valid hardware fixture");
+        let info = DeviceInfo::parse(&frame).expect("device info");
+
+        assert_eq!(frame.reply_payload_len(), 11);
+        assert_eq!(info.device_id_ascii().as_deref(), Some("N625"));
+        assert_eq!(info.firmware, [0x84, 0x01]);
+        assert_eq!(info.sensor_id, 0x11);
+        assert_eq!(info.capability, 0x01);
+        assert!(!info.charging);
+        assert_eq!(info.battery_percent, 67);
         assert!(info.wireless_connected);
     }
 

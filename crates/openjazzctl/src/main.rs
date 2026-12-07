@@ -140,7 +140,7 @@ fn print_device_info(info: &DeviceInfo) {
         info.firmware[0], info.firmware[1]
     );
     println!("Sensor ID: {:#04x}", info.sensor_id);
-    println!("Rate capability: {:#04x}", info.rate_capability);
+    println!("Capability byte: {:#04x}", info.capability);
     println!("Charging: {}", yes_no(info.charging));
 
     if info.battery_percent <= 100 {
