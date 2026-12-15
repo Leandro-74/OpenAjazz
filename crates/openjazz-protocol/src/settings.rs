@@ -1,7 +1,9 @@
-//! Read-only codecs for the settings reply families.
+//! Codecs for the settings families.
 //!
 //! The layouts below are the working hypothesis until the first replies are
 //! captured on hardware. They never scale or reinterpret raw device units.
+//! The SET frame builders mirror the reply layouts and are experimental:
+//! nothing sends them until a capture and a hardware read-back confirm them.
 
 use crate::{Frame, ProtocolError};
 
@@ -16,6 +18,26 @@ pub const DPI_COLORS_FAMILY: u8 = 0x14;
 
 /// Command family for the power settings query.
 pub const POWER_FAMILY: u8 = 0x17;
+
+/// Command family and opcode for a polling-rate SET request (hypothesis).
+pub const REPORT_RATE_SET_FAMILY: u8 = 0x02;
+/// Opcode for a polling-rate SET request (hypothesis).
+pub const REPORT_RATE_SET_OPCODE: u8 = 0x01;
+
+/// Command family and opcode for a DPI table SET request (hypothesis).
+pub const DPI_TABLE_SET_FAMILY: u8 = 0x03;
+/// Opcode for a DPI table SET request (hypothesis).
+pub const DPI_TABLE_SET_OPCODE: u8 = 0x25;
+
+/// Command family and opcode for DPI colours SET request (hypothesis).
+pub const DPI_COLORS_SET_FAMILY: u8 = 0x04;
+/// Opcode for a DPI colours SET request (hypothesis).
+pub const DPI_COLORS_SET_OPCODE: u8 = 0x12;
+
+/// Command family and opcode for a power settings SET request (hypothesis).
+pub const POWER_SET_FAMILY: u8 = 0x07;
+/// Opcode for a power settings SET request (hypothesis).
+pub const POWER_SET_OPCODE: u8 = 0x04;
 
 /// Polling rate supported by the AJ179 V2 Max.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,6 +100,15 @@ impl ReportRate {
             field: "report rate",
             value,
         })
+    }
+
+    /// Builds the experimental SET request for this rate.
+    pub fn set_frame(self) -> Result<Frame, ProtocolError> {
+        Frame::set(
+            REPORT_RATE_SET_FAMILY,
+            REPORT_RATE_SET_OPCODE,
+            &[self.interval()],
+        )
     }
 }
 
@@ -142,6 +173,33 @@ impl DpiTable {
             stages,
         })
     }
+
+    /// Builds the experimental SET request mirroring the reply layout.
+    pub fn set_frame(self) -> Result<Frame, ProtocolError> {
+        if usize::from(self.active_stage) >= Self::STAGE_COUNT {
+            return Err(ProtocolError::UnknownValue {
+                field: "active DPI stage",
+                value: self.active_stage,
+            });
+        }
+
+        if self.stage_count == 0 || usize::from(self.stage_count) > Self::STAGE_COUNT {
+            return Err(ProtocolError::UnknownValue {
+                field: "DPI stage count",
+                value: self.stage_count,
+            });
+        }
+
+        let mut payload = [0u8; 25];
+        payload[0] = (self.active_stage << 4) | self.stage_count;
+        for (index, stage) in self.stages.iter().enumerate() {
+            let offset = 1 + index * 4;
+            payload[offset..offset + 2].copy_from_slice(&stage.x.to_le_bytes());
+            payload[offset + 2..offset + 4].copy_from_slice(&stage.y.to_le_bytes());
+        }
+
+        Frame::set(DPI_TABLE_SET_FAMILY, DPI_TABLE_SET_OPCODE, &payload)
+    }
 }
 
 /// One RGB colour.
@@ -192,6 +250,19 @@ impl DpiColors {
 
         Ok(Self(colors))
     }
+
+    /// Builds the experimental SET request mirroring the reply layout.
+    pub fn set_frame(self) -> Result<Frame, ProtocolError> {
+        let mut payload = [0u8; 18];
+        for (index, color) in self.0.iter().enumerate() {
+            let offset = index * 3;
+            payload[offset] = color.r;
+            payload[offset + 1] = color.g;
+            payload[offset + 2] = color.b;
+        }
+
+        Frame::set(DPI_COLORS_SET_FAMILY, DPI_COLORS_SET_OPCODE, &payload)
+    }
 }
 
 /// Power and debounce settings.
@@ -222,15 +293,31 @@ impl PowerState {
             debounce_ms: payload[3],
         })
     }
+
+    /// Builds the experimental SET request mirroring the reply layout.
+    pub fn set_frame(self) -> Result<Frame, ProtocolError> {
+        Frame::set(
+            POWER_SET_FAMILY,
+            POWER_SET_OPCODE,
+            &[
+                self.sleep_units,
+                u8::from(self.wake_on_move),
+                u8::from(self.light_off_on_idle),
+                self.debounce_ms,
+            ],
+        )
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
-        DPI_COLORS_FAMILY, DPI_TABLE_FAMILY, DpiColors, DpiStage, DpiTable, POWER_FAMILY,
-        PowerState, REPORT_RATE_FAMILY, ReportRate, Rgb,
+        DPI_COLORS_FAMILY, DPI_COLORS_SET_FAMILY, DPI_COLORS_SET_OPCODE, DPI_TABLE_FAMILY,
+        DPI_TABLE_SET_FAMILY, DPI_TABLE_SET_OPCODE, DpiColors, DpiStage, DpiTable, POWER_FAMILY,
+        POWER_SET_FAMILY, POWER_SET_OPCODE, PowerState, REPORT_RATE_FAMILY, REPORT_RATE_SET_FAMILY,
+        REPORT_RATE_SET_OPCODE, ReportRate, Rgb,
     };
-    use crate::{Frame, ProtocolError, STATUS_OK};
+    use crate::{Frame, ProtocolError, SET_MODE, STATUS_OK};
 
     #[test]
     fn parses_supported_report_rates() {
@@ -313,5 +400,117 @@ mod tests {
         assert!(power.wake_on_move);
         assert!(!power.light_off_on_idle);
         assert_eq!(power.debounce_ms, 8);
+    }
+
+    #[test]
+    fn builds_report_rate_set_frames() {
+        for rate in ReportRate::ALL {
+            let frame = rate.set_frame().expect("set frame");
+
+            assert_eq!(frame.family(), REPORT_RATE_SET_FAMILY);
+            assert_eq!(frame.mode(), SET_MODE);
+            assert_eq!(frame.opcode(), REPORT_RATE_SET_OPCODE);
+            assert_eq!(frame.payload()[0], rate.interval());
+            assert!(frame.verify_checksum().is_ok());
+
+            let reply = Frame::reply(REPORT_RATE_FAMILY, STATUS_OK, &frame.payload()[..1])
+                .expect("reply frame");
+            assert_eq!(ReportRate::parse(&reply).expect("rate"), rate);
+        }
+    }
+
+    #[test]
+    fn builds_dpi_table_set_frame() {
+        let values = [4u16, 8, 12, 16, 24, 32];
+        let stages = values.map(|value| DpiStage { x: value, y: value });
+        let table = DpiTable {
+            active_stage: 2,
+            stage_count: 5,
+            stages,
+        };
+
+        let frame = table.set_frame().expect("set frame");
+        assert_eq!(frame.family(), DPI_TABLE_SET_FAMILY);
+        assert_eq!(frame.mode(), SET_MODE);
+        assert_eq!(frame.opcode(), DPI_TABLE_SET_OPCODE);
+        assert_eq!(frame.payload()[0], 0x25);
+        assert!(frame.verify_checksum().is_ok());
+
+        let reply =
+            Frame::reply(DPI_TABLE_FAMILY, STATUS_OK, &frame.payload()[..25]).expect("reply frame");
+        assert_eq!(DpiTable::parse(&reply).expect("table"), table);
+    }
+
+    #[test]
+    fn rejects_invalid_dpi_table_set_frame() {
+        let base = DpiTable {
+            active_stage: 6,
+            stage_count: 6,
+            stages: [DpiStage::default(); 6],
+        };
+        assert_eq!(
+            base.set_frame(),
+            Err(ProtocolError::UnknownValue {
+                field: "active DPI stage",
+                value: 6,
+            })
+        );
+
+        let base = DpiTable {
+            active_stage: 0,
+            stage_count: 7,
+            stages: [DpiStage::default(); 6],
+        };
+        assert_eq!(
+            base.set_frame(),
+            Err(ProtocolError::UnknownValue {
+                field: "DPI stage count",
+                value: 7,
+            })
+        );
+    }
+
+    #[test]
+    fn builds_dpi_colors_set_frame() {
+        let colors = DpiColors([
+            Rgb::new(0xff, 0, 0),
+            Rgb::new(0, 0xff, 0),
+            Rgb::new(0, 0, 0xff),
+            Rgb::new(0xff, 0xff, 0xff),
+            Rgb::new(0xff, 0, 0xff),
+            Rgb::new(0, 0xff, 0xff),
+        ]);
+
+        let frame = colors.set_frame().expect("set frame");
+        assert_eq!(frame.family(), DPI_COLORS_SET_FAMILY);
+        assert_eq!(frame.mode(), SET_MODE);
+        assert_eq!(frame.opcode(), DPI_COLORS_SET_OPCODE);
+        assert_eq!(&frame.payload()[..3], &[0xff, 0, 0]);
+        assert!(frame.verify_checksum().is_ok());
+
+        let reply = Frame::reply(DPI_COLORS_FAMILY, STATUS_OK, &frame.payload()[..18])
+            .expect("reply frame");
+        assert_eq!(DpiColors::parse(&reply).expect("colours"), colors);
+    }
+
+    #[test]
+    fn builds_power_set_frame() {
+        let power = PowerState {
+            sleep_units: 30,
+            wake_on_move: true,
+            light_off_on_idle: false,
+            debounce_ms: 8,
+        };
+
+        let frame = power.set_frame().expect("set frame");
+        assert_eq!(frame.family(), POWER_SET_FAMILY);
+        assert_eq!(frame.mode(), SET_MODE);
+        assert_eq!(frame.opcode(), POWER_SET_OPCODE);
+        assert_eq!(&frame.payload()[..4], &[30, 1, 0, 8]);
+        assert!(frame.verify_checksum().is_ok());
+
+        let reply =
+            Frame::reply(POWER_FAMILY, STATUS_OK, &frame.payload()[..4]).expect("reply frame");
+        assert_eq!(PowerState::parse(&reply).expect("power"), power);
     }
 }

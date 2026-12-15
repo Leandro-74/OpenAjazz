@@ -13,6 +13,9 @@ Setting commands remain hypotheses until captured and validated.
 - `openjazzctl probe` reads the device information over the 2.4 GHz receiver.
 - Read-only codecs are implemented for polling rate, DPI table, DPI colours and
   power settings. They are not hardware-confirmed yet.
+- Experimental SET frame builders mirror those reply layouts in
+  `openjazz-protocol`. No CLI or core command sends them yet; they exist so a
+  hardware capture can be compared byte for byte.
 - No setting has been written to the mouse yet.
 
 ## Device and interface
@@ -211,6 +214,24 @@ R G B | R G B | R G B | R G B | R G B | R G B
 
 The lighting (`0x15`) and sensor (`0x16`) replies are still raw because the
 public notes disagree about their layouts.
+
+### Settings write frames (hypothesis)
+
+SET builders mirror the reply payloads above, using the SET families and
+opcodes from the command-families table:
+
+| Setting | SET family | Opcode | Payload |
+| --- | --- | --- | --- |
+| Polling rate | `0x02` | `0x01` | interval byte as in `0x12` |
+| DPI table | `0x03` | `0x25` | flags byte plus six raw stages as in `0x13` |
+| DPI colours | `0x04` | `0x12` | six RGB triples as in `0x14` |
+| Power | `0x07` | `0x04` | four bytes as in `0x17` |
+
+These builders are unit-tested against synthetic fixtures only. They are not
+hardware-confirmed, and no command path sends them. Lighting (`0x05`, opcode
+varies) and sensor (`0x06`) have no builder until their layouts are captured.
+Reset and factory-reset families are also omitted for now; a factory reset
+must require explicit confirmation in the command layer when it is added.
 
 ## HIDAPI details
 
