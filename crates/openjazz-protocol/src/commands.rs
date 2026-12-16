@@ -3,6 +3,15 @@ use crate::{Frame, ProtocolError};
 /// Command family for the device-information query.
 pub const DEVICE_INFO_FAMILY: u8 = 0x10;
 
+/// Command family for the button-table query.
+pub const BUTTON_TABLE_FAMILY: u8 = 0x11;
+
+/// Command family for the firmware-bytes query.
+pub const FIRMWARE_FAMILY: u8 = 0x20;
+
+/// Minimum number of payload bytes used by the button-table reply.
+pub const BUTTON_TABLE_MIN_PAYLOAD: usize = 18;
+
 /// Minimum number of payload bytes used by the device-information reply.
 pub const DEVICE_INFO_MIN_PAYLOAD: usize = 11;
 
@@ -73,9 +82,69 @@ impl DeviceInfo {
     }
 }
 
+/// Button table returned by the `0x11` query: six entries of three bytes.
+///
+/// The entry semantics are not decoded here; the bytes are preserved exactly
+/// as reported by the device. No write path for buttons is validated yet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ButtonTable {
+    /// Six raw three-byte entries, in button order.
+    pub entries: [[u8; 3]; 6],
+}
+
+impl ButtonTable {
+    /// Parses a `0x11` reply.
+    pub fn parse(frame: &Frame) -> Result<Self, ProtocolError> {
+        frame.require_family(BUTTON_TABLE_FAMILY)?;
+        frame.require_ok_status()?;
+
+        let payload = frame.payload();
+        if frame.reply_payload_len() < BUTTON_TABLE_MIN_PAYLOAD {
+            return Err(ProtocolError::PayloadTooShort {
+                needed: BUTTON_TABLE_MIN_PAYLOAD,
+                actual: frame.reply_payload_len(),
+            });
+        }
+
+        let mut entries = [[0u8; 3]; 6];
+        for (index, entry) in entries.iter_mut().enumerate() {
+            let offset = index * 3;
+            entry.copy_from_slice(&payload[offset..offset + 3]);
+        }
+
+        Ok(Self { entries })
+    }
+}
+
+/// Two raw firmware bytes returned by the `0x20` query.
+///
+/// Over the USB cable these bytes matched the firmware field of the `0x10`
+/// reply in the 2026-12-16 capture. Their meaning over the 2.4 GHz receiver
+/// is not confirmed yet, so they are kept raw.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FirmwareBytes(pub [u8; 2]);
+
+impl FirmwareBytes {
+    /// Parses a `0x20` reply.
+    pub fn parse(frame: &Frame) -> Result<Self, ProtocolError> {
+        frame.require_family(FIRMWARE_FAMILY)?;
+        frame.require_ok_status()?;
+
+        let payload = frame.payload();
+        if frame.reply_payload_len() < 2 {
+            return Err(ProtocolError::PayloadTooShort {
+                needed: 2,
+                actual: frame.reply_payload_len(),
+            });
+        }
+
+        Ok(Self([payload[0], payload[1]]))
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{DEVICE_INFO_FAMILY, DeviceInfo};
+    use super::{ButtonTable, DEVICE_INFO_FAMILY, DeviceInfo, FirmwareBytes};
     use crate::{Frame, STATUS_OK};
 
     #[test]
@@ -115,6 +184,69 @@ mod tests {
         assert!(!info.charging);
         assert_eq!(info.battery_percent, 67);
         assert!(info.wireless_connected);
+    }
+
+    #[test]
+    fn parses_hardware_device_info_cable_fixture() {
+        // Captured from an AJAZZ AJ179 V2 Max on 2026-12-16 over the USB cable
+        // (248a:5d2e, interface 2).
+        let frame = Frame::from_bytes([
+            0x10, 0x00, 0x01, 0x0b, 0x4e, 0x36, 0x32, 0x35, 0x21, 0x03, 0x11, 0x01, 0x01, 0x64,
+            0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x87,
+        ])
+        .expect("valid hardware fixture");
+        let info = DeviceInfo::parse(&frame).expect("device info");
+
+        assert_eq!(info.device_id_ascii().as_deref(), Some("N625"));
+        assert_eq!(info.firmware, [0x21, 0x03]);
+        assert_eq!(info.sensor_id, 0x11);
+        assert_eq!(info.capability, 0x01);
+        assert!(info.charging);
+        assert_eq!(info.battery_percent, 100);
+        assert!(info.wireless_connected);
+    }
+
+    #[test]
+    fn parses_hardware_button_table_fixture() {
+        // Captured on 2026-12-16 over the USB cable. Six three-byte entries.
+        let frame = Frame::from_bytes([
+            0x11, 0x00, 0x01, 0x12, 0x10, 0x01, 0x00, 0x10, 0x02, 0x00, 0x10, 0x04, 0x00, 0x70,
+            0x01, 0x06, 0x70, 0x01, 0x19, 0x40, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x79,
+        ])
+        .expect("valid hardware fixture");
+        let table = ButtonTable::parse(&frame).expect("button table");
+
+        assert_eq!(frame.reply_payload_len(), 18);
+        assert_eq!(
+            table.entries,
+            [
+                [0x10, 0x01, 0x00],
+                [0x10, 0x02, 0x00],
+                [0x10, 0x04, 0x00],
+                [0x70, 0x01, 0x06],
+                [0x70, 0x01, 0x19],
+                [0x40, 0x01, 0x00],
+            ]
+        );
+    }
+
+    #[test]
+    fn parses_hardware_firmware_fixture() {
+        // Captured on 2026-12-16 over the USB cable; matches the firmware
+        // field of the `0x10` reply captured in the same session.
+        let frame = Frame::from_bytes([
+            0x20, 0x00, 0x01, 0x02, 0x21, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x24,
+        ])
+        .expect("valid hardware fixture");
+
+        assert_eq!(
+            FirmwareBytes::parse(&frame).expect("firmware"),
+            FirmwareBytes([0x21, 0x03])
+        );
     }
 
     #[test]

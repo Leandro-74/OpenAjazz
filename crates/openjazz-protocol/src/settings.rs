@@ -1,9 +1,11 @@
 //! Codecs for the settings families.
 //!
-//! The layouts below are the working hypothesis until the first replies are
-//! captured on hardware. They never scale or reinterpret raw device units.
-//! The SET frame builders mirror the reply layouts and are experimental:
-//! nothing sends them until a capture and a hardware read-back confirm them.
+//! Reply layouts for the polling rate, DPI table, DPI colours, sensor and
+//! power settings were captured over the USB cable on 2026-12-16, and the SET
+//! builders below were validated on hardware by write/read-back (with the
+//! original values restored after each test). They never scale or
+//! reinterpret raw device units: DPI scaling for sensor `0x11` and the
+//! sensor flag labels remain hypotheses.
 
 use crate::{Frame, ProtocolError};
 
@@ -19,24 +21,40 @@ pub const DPI_COLORS_FAMILY: u8 = 0x14;
 /// Command family for the power settings query.
 pub const POWER_FAMILY: u8 = 0x17;
 
-/// Command family and opcode for a polling-rate SET request (hypothesis).
+/// Command family for the lighting query.
+///
+/// The reply captured on 2026-12-16 declared a one-byte payload and carried
+/// a checksum byte that does not match the payload sum, so no lighting codec
+/// is implemented yet. See `docs/PITFALLS.md`.
+pub const LIGHTING_FAMILY: u8 = 0x15;
+
+/// Command family for the sensor settings query.
+pub const SENSOR_FAMILY: u8 = 0x16;
+
+/// Command family for a sensor settings SET request.
+pub const SENSOR_SET_FAMILY: u8 = 0x06;
+
+/// Byte 3 of a sensor settings SET request.
+pub const SENSOR_SET_OPCODE: u8 = 0x05;
+
+/// Command family and opcode for a polling-rate SET request.
 pub const REPORT_RATE_SET_FAMILY: u8 = 0x02;
-/// Opcode for a polling-rate SET request (hypothesis).
+/// Opcode for a polling-rate SET request.
 pub const REPORT_RATE_SET_OPCODE: u8 = 0x01;
 
-/// Command family and opcode for a DPI table SET request (hypothesis).
+/// Command family and opcode for a DPI table SET request.
 pub const DPI_TABLE_SET_FAMILY: u8 = 0x03;
-/// Opcode for a DPI table SET request (hypothesis).
+/// Opcode for a DPI table SET request.
 pub const DPI_TABLE_SET_OPCODE: u8 = 0x25;
 
-/// Command family and opcode for DPI colours SET request (hypothesis).
+/// Command family and opcode for DPI colours SET request.
 pub const DPI_COLORS_SET_FAMILY: u8 = 0x04;
-/// Opcode for a DPI colours SET request (hypothesis).
+/// Opcode for a DPI colours SET request.
 pub const DPI_COLORS_SET_OPCODE: u8 = 0x12;
 
-/// Command family and opcode for a power settings SET request (hypothesis).
+/// Command family and opcode for a power settings SET request.
 pub const POWER_SET_FAMILY: u8 = 0x07;
-/// Opcode for a power settings SET request (hypothesis).
+/// Opcode for a power settings SET request.
 pub const POWER_SET_OPCODE: u8 = 0x04;
 
 /// Polling rate supported by the AJ179 V2 Max.
@@ -102,7 +120,7 @@ impl ReportRate {
         })
     }
 
-    /// Builds the experimental SET request for this rate.
+    /// Builds the SET request for this rate.
     pub fn set_frame(self) -> Result<Frame, ProtocolError> {
         Frame::set(
             REPORT_RATE_SET_FAMILY,
@@ -174,7 +192,7 @@ impl DpiTable {
         })
     }
 
-    /// Builds the experimental SET request mirroring the reply layout.
+    /// Builds the SET request mirroring the reply layout.
     pub fn set_frame(self) -> Result<Frame, ProtocolError> {
         if usize::from(self.active_stage) >= Self::STAGE_COUNT {
             return Err(ProtocolError::UnknownValue {
@@ -251,7 +269,7 @@ impl DpiColors {
         Ok(Self(colors))
     }
 
-    /// Builds the experimental SET request mirroring the reply layout.
+    /// Builds the SET request mirroring the reply layout.
     pub fn set_frame(self) -> Result<Frame, ProtocolError> {
         let mut payload = [0u8; 18];
         for (index, color) in self.0.iter().enumerate() {
@@ -294,7 +312,7 @@ impl PowerState {
         })
     }
 
-    /// Builds the experimental SET request mirroring the reply layout.
+    /// Builds the SET request mirroring the reply layout.
     pub fn set_frame(self) -> Result<Frame, ProtocolError> {
         Frame::set(
             POWER_SET_FAMILY,
@@ -309,13 +327,69 @@ impl PowerState {
     }
 }
 
+/// Sensor settings as the five raw payload bytes of a `0x16` reply.
+///
+/// Only the first byte is treated as a named field here: public notes for a
+/// sibling model identify it as the lift-off distance level (1 = low,
+/// 2 = high). Bytes 1 and 2 are exposed as hypothesis-labelled motion-sync
+/// and angle-snap flags, and bytes 3 and 4 are preserved untouched. The SET
+/// builder mirrors the reply payload byte for byte.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SensorState {
+    /// The five meaningful payload bytes, preserved exactly.
+    pub payload: [u8; 5],
+}
+
+impl SensorState {
+    /// Parses a `0x16` reply.
+    pub fn parse(frame: &Frame) -> Result<Self, ProtocolError> {
+        frame.require_family(SENSOR_FAMILY)?;
+        frame.require_ok_status()?;
+
+        if frame.reply_payload_len() < 5 {
+            return Err(ProtocolError::PayloadTooShort {
+                needed: 5,
+                actual: frame.reply_payload_len(),
+            });
+        }
+
+        let payload = frame.payload();
+        Ok(Self {
+            payload: [payload[0], payload[1], payload[2], payload[3], payload[4]],
+        })
+    }
+
+    /// Lift-off distance level (raw byte 0; 1 = low, 2 = high, hypothesis).
+    #[must_use]
+    pub const fn lift_off(self) -> u8 {
+        self.payload[0]
+    }
+
+    /// Motion-sync flag (raw byte 1, hypothesis from public notes).
+    #[must_use]
+    pub const fn motion_sync(self) -> bool {
+        self.payload[1] != 0
+    }
+
+    /// Angle-snap flag (raw byte 2, hypothesis from public notes).
+    #[must_use]
+    pub const fn angle_snap(self) -> bool {
+        self.payload[2] != 0
+    }
+
+    /// Builds the SET request mirroring the reply layout.
+    pub fn set_frame(self) -> Result<Frame, ProtocolError> {
+        Frame::set(SENSOR_SET_FAMILY, SENSOR_SET_OPCODE, &self.payload)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
         DPI_COLORS_FAMILY, DPI_COLORS_SET_FAMILY, DPI_COLORS_SET_OPCODE, DPI_TABLE_FAMILY,
         DPI_TABLE_SET_FAMILY, DPI_TABLE_SET_OPCODE, DpiColors, DpiStage, DpiTable, POWER_FAMILY,
         POWER_SET_FAMILY, POWER_SET_OPCODE, PowerState, REPORT_RATE_FAMILY, REPORT_RATE_SET_FAMILY,
-        REPORT_RATE_SET_OPCODE, ReportRate, Rgb,
+        REPORT_RATE_SET_OPCODE, ReportRate, Rgb, SENSOR_SET_FAMILY, SENSOR_SET_OPCODE, SensorState,
     };
     use crate::{Frame, ProtocolError, SET_MODE, STATUS_OK};
 
@@ -400,6 +474,81 @@ mod tests {
         assert!(power.wake_on_move);
         assert!(!power.light_off_on_idle);
         assert_eq!(power.debounce_ms, 8);
+    }
+
+    #[test]
+    fn parses_hardware_settings_fixtures() {
+        // Captured from an AJAZZ AJ179 V2 Max on 2026-12-16 over the USB cable
+        // (248a:5d2e, interface 2), in one `info` session.
+
+        let rate = Frame::from_bytes([
+            0x12, 0x00, 0x01, 0x01, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x04,
+        ])
+        .expect("rate fixture");
+        assert_eq!(ReportRate::parse(&rate).expect("rate"), ReportRate::Hz250);
+
+        let dpi = Frame::from_bytes([
+            0x13, 0x00, 0x01, 0x19, 0x03, 0x18, 0x00, 0x18, 0x00, 0x2c, 0x00, 0x2c, 0x00, 0x4c,
+            0x00, 0x4c, 0x00, 0x52, 0x00, 0x52, 0x00, 0x51, 0x00, 0x51, 0x00, 0x56, 0x00, 0x56,
+            0x00, 0x00, 0x00, 0x15,
+        ])
+        .expect("dpi fixture");
+        let table = DpiTable::parse(&dpi).expect("dpi table");
+        assert_eq!(table.active_stage, 0);
+        assert_eq!(table.stage_count, 3);
+        assert_eq!(table.stages.map(|stage| stage.x), [24, 44, 76, 82, 81, 86]);
+        assert!(table.stages.iter().all(|stage| stage.x == stage.y));
+
+        let colors = Frame::from_bytes([
+            0x14, 0x00, 0x01, 0x12, 0xe6, 0x16, 0xe6, 0xe0, 0x1d, 0x00, 0xff, 0xff, 0x00, 0xf7,
+            0xf7, 0xff, 0xff, 0xff, 0x00, 0xff, 0x00, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0xc6,
+        ])
+        .expect("colors fixture");
+        let colors = DpiColors::parse(&colors).expect("colors");
+        assert_eq!(colors.0[0], Rgb::new(0xe6, 0x16, 0xe6));
+        assert_eq!(colors.0[5], Rgb::new(0xff, 0x00, 0xff));
+
+        let sensor = Frame::from_bytes([
+            0x16, 0x00, 0x01, 0x05, 0x02, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x03,
+        ])
+        .expect("sensor fixture");
+        let sensor = SensorState::parse(&sensor).expect("sensor");
+        assert_eq!(sensor.payload, [0x02, 0x00, 0x00, 0x01, 0x00]);
+        assert_eq!(sensor.lift_off(), 2);
+
+        let power = Frame::from_bytes([
+            0x17, 0x00, 0x01, 0x05, 0x1e, 0x01, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x27,
+        ])
+        .expect("power fixture");
+        let power = PowerState::parse(&power).expect("power");
+        assert_eq!(
+            power,
+            PowerState {
+                sleep_units: 30,
+                wake_on_move: true,
+                light_off_on_idle: false,
+                debounce_ms: 8,
+            }
+        );
+    }
+
+    #[test]
+    fn builds_sensor_set_frame() {
+        let sensor = SensorState {
+            payload: [0x02, 0x01, 0x00, 0x01, 0x00],
+        };
+        let frame = sensor.set_frame().expect("set frame");
+
+        assert_eq!(frame.family(), SENSOR_SET_FAMILY);
+        assert_eq!(frame.opcode(), SENSOR_SET_OPCODE);
+        assert_eq!(&frame.payload()[..5], &[0x02, 0x01, 0x00, 0x01, 0x00]);
     }
 
     #[test]

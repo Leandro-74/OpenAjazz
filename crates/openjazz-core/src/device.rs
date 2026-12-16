@@ -3,7 +3,10 @@ use std::time::{Duration, Instant};
 
 use hidapi::{HidApi, HidDevice};
 use openjazz_protocol::{
-    DEVICE_INFO_FAMILY, DeviceInfo, Frame, REPORT_LEN, STATUS_ASLEEP, STATUS_NO_MOUSE, STATUS_OK,
+    BUTTON_TABLE_FAMILY, ButtonTable, DEVICE_INFO_FAMILY, DPI_COLORS_FAMILY, DPI_TABLE_FAMILY,
+    DeviceInfo, DpiColors, DpiTable, FIRMWARE_FAMILY, FirmwareBytes, Frame, POWER_FAMILY,
+    PowerState, ProtocolError, REPORT_LEN, REPORT_RATE_FAMILY, ReportRate, SENSOR_FAMILY,
+    STATUS_ASLEEP, STATUS_NO_MOUSE, STATUS_OK, SensorState,
 };
 
 use crate::{Error, ids};
@@ -276,6 +279,169 @@ impl Device {
         Ok(DeviceInfo::parse(&frame)?)
     }
 
+    /// Reads the device information and checks that the device ID is the
+    /// expected AJ179 V2 Max (`N625`). Every write path calls this first.
+    pub fn verify_identity(&self, timeout: Duration) -> Result<DeviceInfo, Error> {
+        let info = self.probe(timeout)?;
+
+        if info.device_id != ids::EXPECTED_DEVICE_ID {
+            let actual = info
+                .device_id_ascii()
+                .unwrap_or_else(|| format!("{:02x?}", info.device_id));
+            return Err(Error::UnexpectedReply(format!(
+                "expected device ID N625 before writing, got {actual}; refusing to write"
+            )));
+        }
+
+        Ok(info)
+    }
+
+    /// Sends one SET frame (never retried) and verifies it by reading the
+    /// setting back. A mismatch is reported instead of blindly retrying,
+    /// because the device may have applied the SET even if the reply was lost.
+    fn write_verified<T>(
+        &self,
+        label: &str,
+        set_frame: Frame,
+        family: u8,
+        timeout: Duration,
+        expected: &T,
+        parse: impl Fn(&Frame) -> Result<T, ProtocolError>,
+    ) -> Result<T, Error>
+    where
+        T: PartialEq + std::fmt::Debug,
+    {
+        self.verify_identity(timeout)?;
+        self.write_frame(&set_frame)?;
+
+        let reply = self.query(family, timeout)?;
+        let actual = parse(&reply)?;
+
+        if actual != *expected {
+            return Err(Error::UnexpectedReply(format!(
+                "{label} read-back mismatch: wrote {expected:?}, read {actual:?}; \
+                 the setting may or may not have been applied, \
+                 run the read command again before retrying"
+            )));
+        }
+
+        Ok(actual)
+    }
+
+    /// Reads the polling rate (`0x12`).
+    pub fn report_rate(&self, timeout: Duration) -> Result<ReportRate, Error> {
+        Ok(ReportRate::parse(
+            &self.query(REPORT_RATE_FAMILY, timeout)?,
+        )?)
+    }
+
+    /// Writes the polling rate and verifies it by read-back.
+    pub fn set_report_rate(
+        &self,
+        rate: ReportRate,
+        timeout: Duration,
+    ) -> Result<ReportRate, Error> {
+        self.write_verified(
+            "report rate",
+            rate.set_frame()?,
+            REPORT_RATE_FAMILY,
+            timeout,
+            &rate,
+            ReportRate::parse,
+        )
+    }
+
+    /// Reads the DPI table (`0x13`). Values are raw device units.
+    pub fn dpi_table(&self, timeout: Duration) -> Result<DpiTable, Error> {
+        Ok(DpiTable::parse(&self.query(DPI_TABLE_FAMILY, timeout)?)?)
+    }
+
+    /// Writes the full DPI table and verifies it by read-back. Callers doing
+    /// a read-modify-write must pass back every stage they did not change.
+    pub fn set_dpi_table(&self, table: DpiTable, timeout: Duration) -> Result<DpiTable, Error> {
+        self.write_verified(
+            "DPI table",
+            table.set_frame()?,
+            DPI_TABLE_FAMILY,
+            timeout,
+            &table,
+            DpiTable::parse,
+        )
+    }
+
+    /// Reads the DPI stage colours (`0x14`).
+    pub fn dpi_colors(&self, timeout: Duration) -> Result<DpiColors, Error> {
+        Ok(DpiColors::parse(&self.query(DPI_COLORS_FAMILY, timeout)?)?)
+    }
+
+    /// Writes all DPI stage colours and verifies them by read-back.
+    pub fn set_dpi_colors(&self, colors: DpiColors, timeout: Duration) -> Result<DpiColors, Error> {
+        self.write_verified(
+            "DPI colours",
+            colors.set_frame()?,
+            DPI_COLORS_FAMILY,
+            timeout,
+            &colors,
+            DpiColors::parse,
+        )
+    }
+
+    /// Reads the power settings (`0x17`).
+    pub fn power_state(&self, timeout: Duration) -> Result<PowerState, Error> {
+        Ok(PowerState::parse(&self.query(POWER_FAMILY, timeout)?)?)
+    }
+
+    /// Writes the power settings and verifies them by read-back.
+    pub fn set_power_state(
+        &self,
+        power: PowerState,
+        timeout: Duration,
+    ) -> Result<PowerState, Error> {
+        self.write_verified(
+            "power settings",
+            power.set_frame()?,
+            POWER_FAMILY,
+            timeout,
+            &power,
+            PowerState::parse,
+        )
+    }
+
+    /// Reads the sensor settings (`0x16`) as raw payload bytes.
+    pub fn sensor_state(&self, timeout: Duration) -> Result<SensorState, Error> {
+        Ok(SensorState::parse(&self.query(SENSOR_FAMILY, timeout)?)?)
+    }
+
+    /// Writes the sensor settings and verifies them by read-back.
+    pub fn set_sensor_state(
+        &self,
+        sensor: SensorState,
+        timeout: Duration,
+    ) -> Result<SensorState, Error> {
+        self.write_verified(
+            "sensor settings",
+            sensor.set_frame()?,
+            SENSOR_FAMILY,
+            timeout,
+            &sensor,
+            SensorState::parse,
+        )
+    }
+
+    /// Reads the button table (`0x11`) as raw entries. No write path exists.
+    pub fn button_table(&self, timeout: Duration) -> Result<ButtonTable, Error> {
+        Ok(ButtonTable::parse(
+            &self.query(BUTTON_TABLE_FAMILY, timeout)?,
+        )?)
+    }
+
+    /// Reads the firmware bytes (`0x20`).
+    pub fn firmware_bytes(&self, timeout: Duration) -> Result<FirmwareBytes, Error> {
+        Ok(FirmwareBytes::parse(
+            &self.query(FIRMWARE_FAMILY, timeout)?,
+        )?)
+    }
+
     /// Writes one already-built report.
     ///
     /// The caller is responsible for the command semantics. Use this only for
@@ -536,6 +702,99 @@ mod tests {
             panic!("frame must be found");
         };
         assert_eq!(parsed, wanted);
+    }
+
+    fn info_frame(device_id: [u8; 4]) -> Frame {
+        let mut payload = [0u8; 11];
+        payload[..4].copy_from_slice(&device_id);
+        payload[6] = 0x11;
+        payload[7] = 0x01;
+        Frame::reply(0x10, STATUS_OK, &payload).expect("info frame")
+    }
+
+    #[test]
+    fn verified_write_reads_back() {
+        use openjazz_protocol::ReportRate;
+
+        let mock = MockTransport::new([
+            MockRead::Data(info_frame(*b"N625").as_bytes().to_vec()),
+            MockRead::Data(
+                Frame::reply(0x12, STATUS_OK, &[2])
+                    .expect("rate frame")
+                    .as_bytes()
+                    .to_vec(),
+            ),
+        ]);
+        let device = device_with(&mock);
+
+        let result = device
+            .set_report_rate(ReportRate::Hz500, Duration::from_millis(100))
+            .expect("verified write");
+
+        assert_eq!(result, ReportRate::Hz500);
+        // Identity GET, SET, read-back GET.
+        assert_eq!(mock.write_count(), 3);
+    }
+
+    #[test]
+    fn verified_write_mismatch_does_not_retry_set() {
+        use openjazz_protocol::ReportRate;
+
+        let mock = MockTransport::new([
+            MockRead::Data(info_frame(*b"N625").as_bytes().to_vec()),
+            MockRead::Data(
+                Frame::reply(0x12, STATUS_OK, &[4])
+                    .expect("rate frame")
+                    .as_bytes()
+                    .to_vec(),
+            ),
+        ]);
+        let device = device_with(&mock);
+
+        let error = device
+            .set_report_rate(ReportRate::Hz500, Duration::from_millis(100))
+            .expect_err("mismatch must be reported");
+
+        assert!(
+            error.to_string().contains("read-back mismatch"),
+            "unexpected error: {error}"
+        );
+        // Exactly one SET was sent: identity GET + SET + read-back GET.
+        assert_eq!(mock.write_count(), 3);
+    }
+
+    #[test]
+    fn verified_write_refuses_unknown_device_id() {
+        use openjazz_protocol::ReportRate;
+
+        let mock = MockTransport::new([MockRead::Data(info_frame(*b"X179").as_bytes().to_vec())]);
+        let device = device_with(&mock);
+
+        let error = device
+            .set_report_rate(ReportRate::Hz500, Duration::from_millis(100))
+            .expect_err("unknown device must be refused");
+
+        assert!(
+            error.to_string().contains("refusing to write"),
+            "unexpected error: {error}"
+        );
+        // Only the identity GET went out; no SET was sent.
+        assert_eq!(mock.write_count(), 1);
+    }
+
+    #[test]
+    fn scans_lighting_anomaly_as_invalid() {
+        // Captured on 2026-12-16 over the USB cable: the `0x15` reply declared
+        // a one-byte payload of zero and ended in `0x01`, which is not the
+        // sum of bytes 4..=30 (zero). The scanner must surface it as invalid
+        // rather than as a valid frame.
+        let mut bytes = [0u8; REPORT_LEN];
+        bytes[0] = 0x15;
+        bytes[2] = 0x01;
+        bytes[3] = 0x01;
+        bytes[REPORT_LEN - 1] = 0x01;
+
+        assert!(matches!(scan_frame(&bytes, 0x15), ScanResult::Invalid(_)));
     }
 
     #[test]

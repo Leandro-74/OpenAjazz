@@ -15,6 +15,9 @@ pub const WIRED_PIDS: [u16; 3] = [0x5c2e, 0x5d2e, 0x5e2e];
 /// USB interface number of the configuration interface.
 pub const CONFIG_INTERFACE: i32 = 2;
 
+/// Device ID expected in the `0x10` device-information reply before writing.
+pub const EXPECTED_DEVICE_ID: [u8; 4] = *b"N625";
+
 /// Returns `true` when the USB identifiers belong to a supported link.
 #[must_use]
 pub fn is_supported_ids(vendor_id: u16, product_id: u16) -> bool {

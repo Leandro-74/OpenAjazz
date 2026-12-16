@@ -73,6 +73,28 @@ While the mouse was asleep, other GET requests returned status frames such as
 `12 02 ff 00 ... 00`: byte 1 `0x02`, byte 2 `0xff`, payload length 0. The receiver
 does not relay data until the mouse wakes.
 
+### 2026-12-16: settings baseline and write validation over the USB cable
+
+With the mouse attached over the USB cable (`248a:5d2e`, interface 2) to a
+Windows host, `openjazzctl info` read every known GET family. All replies
+carried valid checksums except `0x15` (lighting), which consistently declared
+a one-byte zero payload and ended in `0x01` instead of the computed checksum
+`0x00`; that frame is treated as an anomaly, not parsed (see PITFALLS.md).
+
+The SET requests for polling rate, DPI table, DPI colours, power and the
+sensor payload were then validated one field at a time: write a changed
+value, read it back through the matching GET, restore the captured baseline,
+and re-read it. All five paths matched byte for byte. Public protocol notes
+were used only as hypotheses for the layouts and the sensor flag labels;
+every layout claim above was re-derived from these captures and read-backs
+on this device and firmware. Full payloads and the validation log are in
+PROTOCOL.md.
+
+Open discrepancies this session created or confirmed: the `0x10` firmware
+bytes differ by link (`21 03` cable vs `84 01` receiver), `0x20` over the
+cable repeats the `0x10` firmware bytes, and the `0x11` reply is a six-entry
+button table (9 slots from some public notes does not apply here).
+
 ## Capture plan
 
 Capture one action at a time, with 3-5 second gaps:
@@ -109,14 +131,20 @@ Resolved on 2026-12-07:
 - Battery location: `0x10` payload byte 9.
 - Reply bytes 2 and 3: `0x01` and payload length.
 
+Resolved on 2026-12-16 (USB cable):
+
+- `0x20` over the cable returns the same two firmware bytes as the `0x10`
+  reply on this link (receiver behaviour still open).
+- Button table size: the `0x11` reply is six 3-byte entries, and it is
+  readable. Entry semantics and any write path remain open.
+
 Still open:
 
-- Whether `0x20` returns receiver firmware or battery.
-- Button table size (6 versus 9 slots).
 - Sensor name for ID `0x11` and its DPI encoding.
 - Meaning of the capability byte `0x01`.
-- Supported lighting modes.
-- Whether the button table is readable.
+- Supported lighting modes, and why the `0x15` reply fails its checksum.
+- Sensor payload bytes 3–4 and the motion-sync/angle-snap labels.
+- Why the `0x10` firmware bytes differ between the cable and receiver links.
 
 ## Prior art and license boundary
 

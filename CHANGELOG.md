@@ -18,13 +18,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `openjazzctl list` and `openjazzctl probe`.
 - `openjazzctl read` and `openjazzctl info` for raw settings reads.
 - `openjazzctl watch` and the confirm-gated `openjazzctl raw`.
-- Read-only codecs for polling rate, DPI table, DPI colours and power settings.
-- Experimental SET frame builders for those settings, not yet sent by any command.
+- Codecs for polling rate, DPI table, DPI colours, power settings, sensor
+  payload, button table (raw) and `0x20` firmware bytes, with captured
+  hardware fixtures.
+- SET frame builders for polling rate, DPI table, DPI colours, power and
+  sensor settings.
+- Typed CLI commands (`rate`, `dpi`, `dpi-set`, `dpi-colors`, `dpi-color`,
+  `power`, `power-set`, `sensor`, `sensor-set`, `sensor-lod`, `buttons`)
+  that check the device identity, send one SET and verify by read-back.
 - GET retries for empty replies and sleep status frames, with a mock transport.
 - Hardware verification of `watch` and `raw`.
+- Hardware validation over the USB cable (2026-12-16) of the polling-rate,
+  DPI-table, DPI-colour, power and sensor write paths by read-back, with
+  original values restored after each test.
 
 ### Changed
 
 - Confirmed the `0x10` reply, checksum, HIDAPI write path and device information
   on an AJAZZ AJ179 V2 Max.
 - Added the Windows capture guide and the manual hardware validation checklist.
+- Recorded that the `0x15` lighting reply fails its checksum over the cable,
+  so lighting has no codec or write path yet (see `docs/PITFALLS.md`).

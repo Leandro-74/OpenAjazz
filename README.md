@@ -22,8 +22,9 @@ The first supported device is the **AJAZZ AJ179 V2 Max**. The project is under a
 
 - [x] Rust workspace, documentation, CI and udev rule.
 - [x] Device detection and information.
-- [ ] DPI, polling rate, lighting, sensor and power settings.
-- [ ] Read-back validation on real hardware.
+- [x] DPI stages/colours, polling rate, sensor and power settings over the USB cable (raw DPI units; sensor labels provisional).
+- [ ] Lighting settings (`0x15` reply anomaly; see `docs/PITFALLS.md`).
+- [ ] Read-back validation over the 2.4 GHz receiver.
 - [ ] Native iced GUI.
 
 ## Features
@@ -103,13 +104,18 @@ openjazzctl raw --confirm "10 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 
 `raw` accepts exactly 32 bytes (64 hexadecimal digits, spaces allowed), validates the checksum and refuses to run without `--confirm`. `watch` only reads reports.
 
-The remaining settings commands are being implemented:
+Settings commands (writes check the device ID first and are verified by
+reading the setting back; DPI values are raw device units):
 
-- `dpi`: read and write DPI stages.
-- `rate`: read and write the polling rate.
-- `lighting`: read and write the lighting effect.
-- `sensor`: read and write lift-off, angle snap, ripple control and motion sync.
-- `power`: read and write sleep, wake, idle light-off and debounce.
+- `rate [--set HZ]`: read or set the polling rate (125/250/500/1000).
+- `dpi` / `dpi-set <stage> <raw>`: read the DPI table or set one stage.
+- `dpi-colors` / `dpi-color <stage> <#rrggbb>`: read or set stage colours.
+- `sensor` / `sensor-set [--lift-off 1|2] [--motion-sync true|false] [--angle-snap true|false]` / `sensor-lod <level>`: read or update sensor payload bytes (flag labels provisional).
+- `power` / `power-set [--sleep-units N] [--wake-on-move true|false] [--light-off-on-idle true|false] [--debounce-ms N]`: read or update power settings.
+- `buttons`: read the raw button table (no write path yet).
+
+Lighting commands are not implemented yet: the `0x15` reply fails its
+checksum on this firmware (see `docs/PITFALLS.md`).
 
 ### First run
 

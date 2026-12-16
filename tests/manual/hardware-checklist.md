@@ -144,6 +144,29 @@ Only run these after the write commands are implemented and reviewed.
 | Power read | | | |
 | Power write/read-back | | | |
 
+## Completed session: 2026-12-16, USB cable
+
+Windows host (hidapi), AJAZZ AJ179 V2 Max `248a:5d2e`, device `N625`,
+firmware bytes `21 03`. Baseline captured with `info --timeout 2000`;
+details and payloads in `docs/PROTOCOL.md`.
+
+Done and restored to baseline afterwards:
+
+- Polling rate write/read-back (250 → 1000 → 250 Hz).
+- DPI stage 1 write/read-back (raw 24 → 25 → 24; other stages unchanged).
+- DPI colour stage 1 write/read-back (`#e616e6` → `#000000` → restored).
+- Power debounce write/read-back (8 → 9 → 8 ms).
+- Sensor lift-off write/read-back (2 → 1 → 2) and payload bytes 1–2 toggled
+  individually via `raw --confirm`, then restored; `sensor-set` re-tested
+  the same bytes through the typed path.
+
+Still pending from this checklist:
+
+- Lighting read/write: the `0x15` reply fails its checksum (see PITFALLS.md).
+- DPI active-stage switching.
+- Every check repeated over the 2.4 GHz receiver with the mouse awake.
+- Cross-checks against the official software (DPI scaling, sensor labels).
+
 ## On failure
 
 1. Stop writing.

@@ -22,8 +22,9 @@ O primeiro dispositivo suportado é o **AJAZZ AJ179 V2 Max**. O projeto está em
 
 - [x] Workspace Rust, documentação, CI e regra udev.
 - [x] Detecção e informações do dispositivo.
-- [ ] DPI, taxa de polling, iluminação, sensor e energia.
-- [ ] Validação de leitura de volta no hardware real.
+- [x] DPI, taxa de polling, sensor e energia pelo cabo USB (valores de DPI brutos; rótulos do sensor provisórios).
+- [ ] Iluminação (`0x15` com checksum inválido; ver `docs/PITFALLS.md`).
+- [ ] Validação de leitura de volta pelo receptor de 2.4 GHz.
 - [ ] Interface nativa em iced.
 
 ## Recursos
@@ -103,13 +104,16 @@ openjazzctl raw --confirm "10 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 
 `raw` aceita exatamente 32 bytes (64 dígitos hexadecimais, com espaços opcionais), valida o checksum e se recusa a rodar sem `--confirm`. `watch` apenas lê relatórios.
 
-Os demais comandos de configuração estão sendo implementados:
+Comandos de configuração (gravações conferem o ID do dispositivo e são verificadas por leitura de volta; os valores de DPI são unidades brutas do dispositivo):
 
-- `dpi`: ler e gravar os estágios de DPI.
-- `rate`: ler e gravar a taxa de polling.
-- `lighting`: ler e gravar o efeito de iluminação.
-- `sensor`: ler e gravar lift-off, angle snap, ripple control e motion sync.
-- `power`: ler e gravar suspensão, ativação por movimento, desligar luz ociosa e debounce.
+- `rate [--set HZ]`: ler ou definir a taxa de polling (125/250/500/1000).
+- `dpi` / `dpi-set <estágio> <bruto>`: ler a tabela de DPI ou definir um estágio.
+- `dpi-colors` / `dpi-color <estágio> <#rrggbb>`: ler ou definir as cores dos estágios.
+- `sensor` / `sensor-set [--lift-off 1|2] [--motion-sync true|false] [--angle-snap true|false]` / `sensor-lod <nível>`: ler ou atualizar os bytes do sensor (rótulos das flags provisórios).
+- `power` / `power-set [--sleep-units N] [--wake-on-move true|false] [--light-off-on-idle true|false] [--debounce-ms N]`: ler ou atualizar as opções de energia.
+- `buttons`: ler a tabela bruta de botões (sem gravação ainda).
+
+Os comandos de iluminação ainda não foram implementados: a resposta `0x15` falha no checksum neste firmware (ver `docs/PITFALLS.md`).
 
 ### Primeira execução
 

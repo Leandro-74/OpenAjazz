@@ -4,7 +4,7 @@
 
 | Model | Device ID | 2.4 GHz | USB cable | Configuration interface | Status |
 | --- | --- | --- | --- | --- | --- |
-| AJAZZ AJ179 V2 Max | `N625` | `249a:5c2f` | `248a:5c2e`, `248a:5d2e`, `248a:5e2e` | 2 | USB descriptor, interface detection and `0x10` reply confirmed |
+| AJAZZ AJ179 V2 Max | `N625` | `249a:5c2f` | `248a:5c2e`, `248a:5d2e`, `248a:5e2e` | 2 | Descriptor, detection, `0x10` and cable settings reads/writes confirmed; lighting open |
 
 ## Detection
 
@@ -19,16 +19,18 @@ page matching is not enough.
 
 ## Capability status
 
-Device information and battery have been validated on hardware. The remaining
-settings will change as each command is captured and read back:
+Validated over the USB cable on 2026-12-16 by write/read-back, with the
+original values restored after each test:
 
 - [x] Device information and battery.
-- [ ] DPI stages and colours.
-- [ ] Polling rate.
-- [ ] Lighting.
-- [ ] Sensor.
-- [ ] Power.
-- [ ] Buttons and macros (later).
+- [x] DPI stages and colours (raw values; DPI scaling for sensor `0x11`
+  unconfirmed).
+- [x] Polling rate (125–1000 Hz; 250 and 1000 exercised).
+- [ ] Lighting (`0x15` reply fails its checksum; no codec yet).
+- [x] Sensor payload (bytes writable and read back; lift-off/motion-sync/
+  angle-snap labels still hypothesis).
+- [x] Power.
+- [ ] Buttons and macros (read-only raw table exists; writes later).
 - [ ] Profiles (later).
 
 ## Hardware snapshot
@@ -43,6 +45,17 @@ Captured on 2026-12-07 over the 2.4 GHz receiver:
 - Wireless mouse connected: yes while awake. A later probe returned `0x00`,
   confirming that this is a live flag. The receiver still answers with cached
   information while the mouse is idle.
+
+Captured on 2026-12-16 over the USB cable (`248a:5d2e`):
+
+- Device ID: `N625`, firmware bytes `21 03`, sensor ID `0x11`, capability
+  `0x01`, charging yes, battery 100%.
+- Settings baseline: 250 Hz; DPI stages raw 24/44/76/82/81/86 (3 stages,
+  stage 1 active); sensor payload `02 00 00 01 00`; power sleep 30,
+  wake-on-move yes, light-off-idle no, debounce 8.
+- The firmware bytes differ from the receiver capture (`84 01`). Whether
+  they are link-specific or changed with firmware is unresolved; `0x20`
+  over the cable returned the same `21 03`.
 
 The firmware version format, the sensor name and the capability-byte meaning are
 still unconfirmed.

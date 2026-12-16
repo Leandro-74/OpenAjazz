@@ -112,6 +112,38 @@ SET command: the device may have applied it even when the reply was lost.
 validate the command semantics. It requires `--confirm` for a reason. Never use
 it to guess at firmware update commands.
 
+## Lighting reply fails its checksum (2026-12-16)
+
+Over the USB cable, GET `0x15` consistently returned
+`15 00 01 01` + zero payload + final byte `0x01`. The payload is one zero
+byte, so the expected checksum is `0x00`, but the device sent `0x01`. Every
+other family returned a valid checksum in the same session.
+
+Do not relax checksum validation globally to work around this. Until a
+capture explains the frame (different layout on this model? firmware bug
+when the mode byte is zero?), there is no lighting codec and the scanner
+surfaces the frame as invalid. A `watch` session also sees nothing valid for
+this query, because `read_any` only returns checksum-valid frames.
+
+## Byte 3 means different things in requests and replies
+
+In replies, byte 3 is the payload length. In SET requests it carries a
+per-command value that is usually the payload length, but the DPI-table SET
+(`0x03`) uses `0x25` while its reply declares `0x19` (25 bytes). The `0x25`
+form was validated on hardware by write/read-back on 2026-12-16; do not
+"fix" it to the length. Treat each SET family's byte 3 as its own constant
+until a write test proves otherwise.
+
+## Firmware bytes are link-dependent
+
+The `0x10` firmware bytes read `84 01` through the 2.4 GHz receiver
+(2026-12-07, matching the receiver `bcdDevice` 1.84) but `21 03` over the
+USB cable (2026-12-16), and `0x20` over the cable repeats `21 03`. Do not
+assert one canonical firmware string yet; record which link produced the
+bytes. The same caution applies to payload byte 10 of `0x10`: over the cable
+it is `01` while charging, so read it as a connected/awake flag, not as
+proof of a wireless link.
+
 ## Firmware updates
 
 Firmware update commands are out of scope. Do not reverse engineer or expose
