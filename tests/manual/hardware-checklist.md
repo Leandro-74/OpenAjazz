@@ -168,7 +168,8 @@ Still pending from this checklist:
 
 - Lighting read/write: the `0x15` reply fails its checksum (see PITFALLS.md).
 - DPI active-stage switching (completed 2026-12-27, see below).
-- Every check repeated over the 2.4 GHz receiver with the mouse awake.
+- Every check repeated over the 2.4 GHz receiver with the mouse awake
+  (completed 2026-12-27, see below).
 - Cross-checks against the official software (DPI scaling, sensor labels).
 
 ## Completed session: 2026-12-27, USB cable (Arch Linux)
@@ -194,7 +195,33 @@ Still pending from this checklist:
 
 - Lighting read/write: blocked on the `0x15` anomaly; needs an
   official-software capture (#11).
-- Every check repeated over the 2.4 GHz receiver with the mouse awake (#10).
+- Every check repeated over the 2.4 GHz receiver with the mouse awake
+  (completed 2026-12-27, see below).
+- Cross-checks against the official software (DPI scaling, sensor labels
+  and bytes 3–4 meanings, battery percentage).
+
+## Completed session: 2026-12-27, 2.4 GHz receiver (Arch Linux)
+
+Receiver `249a:5c2f` interface 2, mouse awake. Details in
+`docs/PROTOCOL.md` ("Receiver validation").
+
+Done and restored to baseline afterwards:
+
+- Full awake baseline: every family answered except `0x15`, which returned
+  the identical invalid-checksum frame as over the cable. Settings matched
+  the cable baseline; `0x10` firmware bytes were `84 01` while `0x20`
+  returned `21 03` (link-independent), resolving the firmware discrepancy.
+- Typed write/read-back/restore over the receiver for every SET path:
+  polling rate, DPI table stage 1, DPI active stage, DPI colour stage 1,
+  power debounce, and sensor lift-off.
+- `watch` captured the reply to a raw `0x10` GET over the receiver.
+- Final `info`/`buttons` outputs matched the receiver baseline byte for
+  byte. No sleep frames were observed while the mouse was awake.
+
+Still pending from this checklist:
+
+- Lighting read/write: blocked on the `0x15` anomaly; needs an
+  official-software capture (#11).
 - Cross-checks against the official software (DPI scaling, sensor labels
   and bytes 3–4 meanings, battery percentage).
 

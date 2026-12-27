@@ -4,7 +4,7 @@
 
 | Model | Device ID | 2.4 GHz | USB cable | Configuration interface | Status |
 | --- | --- | --- | --- | --- | --- |
-| AJAZZ AJ179 V2 Max | `N625` | `249a:5c2f` | `248a:5c2e`, `248a:5d2e`, `248a:5e2e` | 2 | Descriptor, detection, `0x10` and cable settings reads/writes confirmed; lighting open |
+| AJAZZ AJ179 V2 Max | `N625` | `249a:5c2f` | `248a:5c2e`, `248a:5d2e`, `248a:5e2e` | 2 | Descriptor, detection, `0x10` and settings reads/writes confirmed over cable and receiver; lighting open |
 
 ## Detection
 
@@ -19,7 +19,8 @@ page matching is not enough.
 
 ## Capability status
 
-Validated over the USB cable on 2026-12-16 by write/read-back, with the
+Validated over the USB cable (2026-12-16, extended 2026-12-27) and over the
+2.4 GHz receiver (2026-12-27, mouse awake) by write/read-back, with the
 original values restored after each test:
 
 - [x] Device information and battery.
@@ -58,6 +59,13 @@ Captured on 2026-12-16 over the USB cable (`248a:5d2e`):
 - The firmware bytes differ from the receiver capture (`84 01`). Whether
   they are link-specific or changed with firmware is unresolved; `0x20`
   over the cable returned the same `21 03`.
+
+Captured again on 2026-12-27 over the 2.4 GHz receiver (same day as the
+cable capture above): `0x10` firmware bytes `84 01` again (charging no,
+battery 100%), while `0x20` returned `21 03` — so the `0x10` firmware field
+is link-dependent and `0x20` is the link-independent reply. All settings
+payloads matched the cable baseline, and every typed write path passed
+write/read-back through the receiver and was restored.
 
 The firmware version format, the sensor name and the capability-byte meaning are
 still unconfirmed.

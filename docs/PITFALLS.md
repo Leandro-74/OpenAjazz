@@ -118,7 +118,8 @@ it to guess at firmware update commands.
 
 ## Lighting reply fails its checksum (2026-12-16)
 
-Over the USB cable, GET `0x15` consistently returned
+Over the USB cable (and with identical bytes over the receiver on
+2026-12-27), GET `0x15` consistently returned
 `15 00 01 01` + zero payload + final byte `0x01`. The payload is one zero
 byte, so the expected checksum is `0x00`, but the device sent `0x01`. Every
 other family returned a valid checksum in the same session.
@@ -140,13 +141,14 @@ until a write test proves otherwise.
 
 ## Firmware bytes are link-dependent
 
-The `0x10` firmware bytes read `84 01` through the 2.4 GHz receiver
-(2026-12-07, matching the receiver `bcdDevice` 1.84) but `21 03` over the
-USB cable (2026-12-16), and `0x20` over the cable repeats `21 03`. Do not
-assert one canonical firmware string yet; record which link produced the
-bytes. The same caution applies to payload byte 10 of `0x10`: over the cable
-it is `01` while charging, so read it as a connected/awake flag, not as
-proof of a wireless link.
+Paired same-day captures on 2026-12-27 resolved the discrepancy: the `0x10`
+firmware field is link-dependent (`84 01` through the receiver, matching the
+receiver `bcdDevice` 1.84; `21 03` over the cable), while `0x20` returns
+`21 03` on both links. Treat `0x20` as the mouse firmware bytes (format
+still raw) and record which link produced any `0x10` firmware field. The
+same caution applies to payload byte 10 of `0x10`: over the cable it is `01`
+while charging, so read it as a connected/awake flag, not as proof of a
+wireless link.
 
 ## Firmware updates
 

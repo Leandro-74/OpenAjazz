@@ -8,9 +8,10 @@ captured and validated by write/read-back (original values restored after
 each test). On 2026-12-27, over the cable on Arch Linux, the remaining
 cable checks followed: all four polling rates, DPI active-stage switching,
 every named power field, and the sensor/power unknown bytes (below).
-Lighting (`0x15`) still returns an invalid checksum, DPI scaling
-and the sensor flag labels remain hypotheses, and nothing has been validated
-over the 2.4 GHz receiver beyond `0x10`.
+Later on 2026-12-27, over the 2.4 GHz receiver, every typed write path was
+validated by write/read-back and restored, and the `0x20`/firmware link
+behavior was resolved (below). Lighting (`0x15`) still returns an invalid
+checksum, and DPI scaling and the sensor flag labels remain hypotheses.
 
 ## Implementation status
 
@@ -202,6 +203,27 @@ output after this session matched the pre-session baseline byte for byte:
   `watch`) produced no well-formed reply. The anomaly is unchanged and no
   lighting SET was guessed.
 
+### Receiver validation (2026-12-27, Arch Linux)
+
+Same device, receiver `249a:5c2f` interface 2 (`/dev/hidraw5`), mouse awake
+(payload byte 10 = `01`). Every settings payload matched the cable baseline;
+`0x15` returned the identical invalid frame as over the cable.
+
+- Firmware bytes are link-dependent in `0x10` only: through the receiver the
+  `0x10` firmware field is `84 01` (charging `no`), matching the receiver
+  `bcdDevice` 1.84, while the cable gave `21 03` (charging `yes`) earlier
+  the same day. `0x20` through the receiver returned `21 03`, the same as
+  over the cable, so `0x20` is the link-independent firmware-bytes reply
+  (its version format is still unconfirmed and kept raw).
+- Typed write/read-back/restore passed through the receiver for every SET
+  path: polling rate 500 → 250 Hz, DPI stage 1 raw 24 → 25 → 24, DPI
+  active stage 2 → 1, DPI colour stage 1 to black and back, power debounce
+  9 → 8 ms, and sensor lift-off 1 → 2.
+- `watch` captured the reply to a raw `0x10` GET through the receiver.
+- No sleep frames were observed while the mouse was awake (sleep behavior
+  remains as documented from 2026-12-07). The final `info`/`buttons`
+  outputs matched the receiver baseline byte for byte.
+
 ## Device information fields
 
 The `0x10` reply payload is expected to contain:
@@ -228,7 +250,7 @@ The `0x10` reply payload is expected to contain:
 | `0x15` | GET | - | Lighting state | Reply captured with invalid checksum |
 | `0x16` | GET | - | Sensor settings | Layout captured (cable); flag labels open |
 | `0x17` | GET | - | Power settings | Confirmed (cable) |
-| `0x20` | GET | - | Firmware bytes | Confirmed over cable (equals `0x10` bytes); receiver open |
+| `0x20` | GET | - | Firmware bytes | Confirmed over cable and receiver (`21 03` on both; the `0x10` firmware field is link-dependent) |
 | `0x02` | SET | `0x01` | Polling rate | Confirmed by read-back (cable) |
 | `0x03` | SET | `0x25` | DPI table | Confirmed by read-back (cable) |
 | `0x04` | SET | `0x12` | DPI stage colours | Confirmed by read-back (cable) |
@@ -360,8 +382,8 @@ hardware.
 
 ## Open questions
 
-- Firmware version format (the bytes differ between the cable and receiver
-  links; see the 2026-12-16 evidence).
+- Firmware version format (`0x20` returns `21 03` on both links; the `0x10`
+  firmware field is link-dependent — see the 2026-12-27 receiver evidence).
 - Sensor name for ID `0x11`.
 - Meaning of the capability byte `0x01`.
 - Battery percentage cross-check against another source.
@@ -373,10 +395,8 @@ hardware.
   and angle snap on this model (labels are from public notes).
 - Semantics of the six `0x11` button entries and whether a button write path
   exists (no builder is implemented).
-- What `0x20` returns through the receiver (over the cable it repeats the
-  `0x10` firmware bytes).
-- Whether the cable-validated SET requests behave the same through the
-  receiver with the mouse awake.
+- Whether the receiver-validated SET requests behave the same while the
+  mouse is asleep (reads are retried; writes should wait for wakefulness).
 
 ## Sources
 

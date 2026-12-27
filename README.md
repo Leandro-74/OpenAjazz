@@ -24,7 +24,7 @@ The first supported device is the **AJAZZ AJ179 V2 Max**. The project is under a
 - [x] Device detection and information.
 - [x] DPI stages/colours, polling rate, sensor and power settings over the USB cable (raw DPI units; sensor labels provisional).
 - [ ] Lighting settings (`0x15` reply anomaly; see `docs/PITFALLS.md`).
-- [ ] Read-back validation over the 2.4 GHz receiver.
+- [x] Read-back validation over the 2.4 GHz receiver.
 - [ ] Native iced GUI.
 
 ## Features

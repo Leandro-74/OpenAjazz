@@ -43,3 +43,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   so lighting has no codec or write path yet (see `docs/PITFALLS.md`).
 - Settings codecs now reject replies whose declared payload is shorter than
   the layout needs, instead of reading the zero padding past it.
+- Validated every typed write path over the 2.4 GHz receiver (2026-12-27);
+  `0x20` firmware bytes are link-independent while the `0x10` firmware field
+  is link-dependent.
