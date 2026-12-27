@@ -26,6 +26,12 @@ Last updated: 2026-12-27.
   commands) is largely implemented and hardware-validated over the USB cable
   for polling rate, DPI table and active stage, DPI colours, power and the
   sensor payload; lighting remains open.
+- Batch 2 (2026-12-27, Arch Linux, 2.4 GHz receiver, mouse awake) validated
+  every typed write path over the receiver with restore (final `info`
+  identical to the receiver baseline), plus `watch`/`raw`. Paired same-day
+  captures resolved the firmware bytes: the `0x10` field is link-dependent
+  (`84 01` receiver vs `21 03` cable) while `0x20` returns `21 03` on both
+  links. The `0x15` anomaly is identical over the receiver.
 - GitHub repository: `Leandro-74/OpenAjazz`.
 - Rust workspace: `openjazz-protocol`, `openjazz-core` and `openjazzctl`.
   Project documentation, MIT license, CI and udev rule are in place.
@@ -40,11 +46,8 @@ Last updated: 2026-12-27.
   short backoff. A mock transport covers retries, scans and the verified
   write paths (success, mismatch without SET retry, identity refusal).
 - The `0x15` lighting reply arrived with an invalid checksum on every
-  attempt over the cable; there is no lighting codec or write path yet.
+  attempt over both links; there is no lighting codec or write path yet.
   See PITFALLS.md.
-- `0x10` firmware bytes differ by link (`84 01` via receiver 2026-12-07,
-  `21 03` via cable 2026-12-16, repeated by `0x20` over the cable); do not
-  treat either as canonical yet.
 - The GUI is intentionally absent until the backend is validated on hardware.
 
 ## Verification
@@ -55,6 +58,7 @@ Last updated: 2026-12-27.
 | Windows, mouse attached over USB cable (AJ179 V2 Max `248a:5d2e`) | `beta` branch, 2026-12-16 validation slice | `cargo test --all-targets`, `cargo clippy --all-targets -- -D warnings`, release build; hardware write/read-back for rate, DPI table, DPI colours, power, sensor (each restored); full `info` re-read matches the pre-test baseline byte for byte except the known `0x15` anomaly | Pass for everything except lighting reads. |
 | Arch Linux, home notebook (no device attached) | `b9f9ce4` | `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets` (66 tests), `cargo test --doc`, `cargo build --release`, `cargo run -p openjazzctl -- --help`, `./packaging/check-rules.sh` | Pass. |
 | Arch Linux, mouse attached over USB cable (AJ179 V2 Max `248a:5d2e`) | `beta` at `f359ada`, 2026-12-27 | Full automated battery (67 tests) plus hardware write/read-back with restore: rates 125/500 Hz, DPI active-stage (raw and `dpi-active`), power sleep/wake/light-off/debounce fields; sensor bytes 3–4 and the power trailing byte read back unchanged after raw toggles; final `info` identical to baseline except the known `0x15` anomaly | Pass for everything except lighting. |
+| Arch Linux, mouse awake over 2.4 GHz receiver (`249a:5c2f`) | `beta` at `7e8d2a6`, 2026-12-27 | Full automated battery (67 tests) plus hardware write/read-back with restore for every typed SET path (rate, DPI table/active/colour, power debounce, sensor lift-off); `watch` captured a raw `0x10` GET; final `info`/`buttons` identical to receiver baseline except the known `0x15` anomaly | Pass for everything except lighting. |
 
 ## Hardware evidence
 
@@ -84,30 +88,33 @@ desktop usage `0x01`/`0x00`):
   Lighting GET variants (`0x15` byte 3 = `01`/`02`, via `watch`) produced no
   well-formed reply; no lighting SET was guessed. Details in
   [PROTOCOL.md](PROTOCOL.md).
+- On 2026-12-27 over the receiver (`249a:5c2f`, Arch Linux/`hidraw5`, mouse
+  awake): settings payloads matched the cable baseline; `0x10` firmware
+  bytes were `84 01` (charging no) while `0x20` returned `21 03` as over the
+  cable, resolving the link discrepancy. Every typed SET path passed
+  write/read-back and was restored; `0x15` returned the identical invalid
+  frame as over the cable. Details in [PROTOCOL.md](PROTOCOL.md).
 
 Full details: [PROTOCOL.md](PROTOCOL.md), [PITFALLS.md](PITFALLS.md) and
 [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md).
 
 ## Next steps
 
-Batch plan (2026-12-27). Batches 0 and 1 are done; the rest needs the
-receiver, the mouse awake, or the Windows capture machine:
+Batch plan (2026-12-27). Batches 0, 1 and 2 are done; the rest needs the
+Windows capture machine or the official installer:
 
 1. Lighting (#5, via #11): explain the `0x15` reply from an
    official-software capture per [CAPTURE_GUIDE.md](CAPTURE_GUIDE.md) (GET
    variants alone did not produce a well-formed reply), then add the
    lighting codec, builder and CLI commands with the same write/read-back
    discipline.
-2. Receiver batch (#10): repeat the essential reads and write/read-back
-   cycles over the 2.4 GHz receiver with the mouse awake; capture `0x20`
-   there and resolve the firmware-byte discrepancy with paired captures.
-3. Capture/installer batch (#11): set up Windows capture and run
+2. Capture/installer batch (#11): set up Windows capture and run
    `innoextract` on the official installer; cross-check DPI scaling for
    sensor `0x11`, sensor flag labels and the meaning of bytes 3–4, battery
    percentage and supported lighting modes against the official software.
    Update [PROTOCOL.md](PROTOCOL.md) and [DEVICES.md](DEVICES.md) in the same
    commits as any correction.
-4. Later work: buttons/profiles protocol and writes; factory reset behind
+3. Later work: buttons/profiles protocol and writes; factory reset behind
    explicit confirmation (only once lighting is resolved); GUI as a separate
    issue after the backend is validated.
 
@@ -116,9 +123,9 @@ receiver, the mouse awake, or the Windows capture machine:
 - Lighting is blocked on the `0x15` framing anomaly: no valid reply has been
   captured yet, so no codec or write path can be validated. See
   PITFALLS.md and the open questions in [PROTOCOL.md](PROTOCOL.md).
-- Receiver-path validation is still pending (#10): the settings reads/writes
-  were confirmed over the cable only. Repeat them through the receiver with
-  the mouse awake before claiming receiver support for writes.
+- Writes through the receiver are validated only while the mouse is awake
+  (Batch 2); behavior if it falls asleep mid-write is documented behavior of
+  the read-back error path, not a separate validation target (#10).
 - The meanings of sensor payload bytes 3–4 are still open, although Batch 1
   showed the device does not store them through the `0x06` SET (#11).
 - DPI scaling for sensor `0x11` and the sensor flag labels are hypotheses
