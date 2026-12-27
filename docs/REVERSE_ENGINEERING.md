@@ -76,7 +76,8 @@ does not relay data until the mouse wakes.
 ### 2026-12-16: settings baseline and write validation over the USB cable
 
 With the mouse attached over the USB cable (`248a:5d2e`, interface 2) to a
-Windows host, `openjazzctl info` read every known GET family. All replies
+Windows host, `openjazzctl info` plus a separate `buttons` read covered every
+known GET family. All replies
 carried valid checksums except `0x15` (lighting), which consistently declared
 a one-byte zero payload and ended in `0x01` instead of the computed checksum
 `0x00`; that frame is treated as an anomaly, not parsed (see PITFALLS.md).
@@ -105,7 +106,8 @@ Capture one action at a time, with 3-5 second gaps:
 4. Change each DPI indicator colour.
 5. Change the polling rate through every supported value.
 6. Lighting: off, steady colour, breathing.
-7. Sensor: lift-off, angle snap, ripple control, motion sync.
+7. Sensor: lift-off, angle snap, motion sync, and any ripple toggle the
+   official app exposes (candidate for the unconfirmed payload bytes 3–4).
 8. Power: sleep, wake on movement, idle light-off, debounce.
 9. Repeat the essential captures over the USB cable.
 

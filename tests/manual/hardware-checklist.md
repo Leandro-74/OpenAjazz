@@ -33,7 +33,9 @@ and, once write support exists, the write/read-back/restore cycle.
 - [ ] `openjazzctl list` shows the configuration interface.
 - [ ] The official software is closed.
 - [ ] The mouse is awake.
-- [ ] `openjazzctl probe` shows `Wireless connected: yes`.
+- [ ] `openjazzctl probe` shows the connected/awake flag set (over the
+  receiver: `Wireless connected: yes`; over the cable the same byte is a
+  generic connected flag).
 - [ ] Baseline saved with `openjazzctl info --timeout 2000 > captures/baseline.txt`.
 
 ## Research commands
@@ -62,7 +64,7 @@ Record every family:
 | `0x15` | Lighting | | | |
 | `0x16` | Sensor | | | |
 | `0x17` | Power | | | |
-| `0x20` | Unknown | | | |
+| `0x20` | Firmware bytes | | | |
 
 Compare the values with the official software where possible. If the mouse
 sleeps, move it and run the command again.
@@ -104,7 +106,9 @@ Only run these after the write commands are implemented and reviewed.
 
 ### Sensor
 
-- [ ] Record lift-off, angle snap, ripple control and motion sync.
+- [ ] Record all five raw sensor payload bytes, the provisional labels
+  (lift-off, motion sync, angle snap), and any ripple control the official
+  app exposes.
 - [ ] Toggle one value.
 - [ ] Read it back.
 - [ ] Restore it.

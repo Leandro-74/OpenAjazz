@@ -27,9 +27,10 @@ original values restored after each test:
   unconfirmed).
 - [x] Polling rate (125–1000 Hz; 250 and 1000 exercised).
 - [ ] Lighting (`0x15` reply fails its checksum; no codec yet).
-- [x] Sensor payload (bytes writable and read back; lift-off/motion-sync/
-  angle-snap labels still hypothesis).
-- [x] Power.
+- [x] Sensor payload (bytes 0–2 writable and read back; bytes 3–4 preserved
+  untouched; lift-off/motion-sync/angle-snap labels still hypothesis).
+- [x] Power (debounce exercised by write/read-back; other fields read only
+  so far).
 - [ ] Buttons and macros (read-only raw table exists; writes later).
 - [ ] Profiles (later).
 
@@ -42,9 +43,9 @@ Captured on 2026-12-07 over the 2.4 GHz receiver:
 - Sensor ID: `0x11`.
 - Capability byte: `0x01`.
 - Battery: 67%, not charging.
-- Wireless mouse connected: yes while awake. A later probe returned `0x00`,
-  confirming that this is a live flag. The receiver still answers with cached
-  information while the mouse is idle.
+- Connected/awake flag: yes while awake over the receiver. A later probe
+  returned `0x00`, confirming that this is a live flag. The receiver still
+  answers with cached information while the mouse is idle.
 
 Captured on 2026-12-16 over the USB cable (`248a:5d2e`):
 

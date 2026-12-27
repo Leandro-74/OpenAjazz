@@ -34,7 +34,7 @@ The first backend milestone covers:
 - Detect the mouse over the USB cable or the 2.4 GHz receiver.
 - Read device information, firmware, sensor, battery and charging state.
 - Read and write DPI stages and their indicator colours.
-- Read and write the polling rate, lighting, sensor and power settings.
+- Read and write the polling rate, sensor and power settings.
 - Verify writes with read-back.
 - Expose the protocol as a reusable library.
 

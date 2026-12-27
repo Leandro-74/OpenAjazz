@@ -109,7 +109,7 @@ Do not change two settings in the same capture if you can avoid it.
 | `09-lighting-off.pcapng` | Lighting off | `0x05` SET, `0x15` GET |
 | `10-lighting-steady.pcapng` | Steady red, maximum brightness | `0x05` SET, `0x15` GET |
 | `11-lighting-breathing.pcapng` | Breathing with two colours | `0x05` SET, `0x15` GET |
-| `12-sensor.pcapng` | Toggle lift-off, angle snap, ripple, motion sync one at a time | `0x06` SET, `0x16` GET |
+| `12-sensor.pcapng` | Toggle lift-off, angle snap, motion sync and any ripple control one at a time | `0x06` SET, `0x16` GET |
 | `13-power.pcapng` | Change sleep, wake on movement, idle light-off, debounce one at a time | `0x07` SET, `0x17` GET |
 | `14-battery.pcapng` | Let the app show the battery and plug/unplug the cable | `0x10`, `0xc0` |
 
@@ -128,7 +128,7 @@ If possible, connect the mouse with the USB cable and repeat:
 - one power change.
 
 Cable and receiver replies may differ in timing and in the
-wireless-connected byte.
+connected/awake byte.
 
 ## 6. Verify the captures
 

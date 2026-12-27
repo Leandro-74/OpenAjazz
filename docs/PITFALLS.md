@@ -65,13 +65,13 @@ surface unsolicited frames separately.
 The public notes differ on:
 
 - battery source (`0x20` versus the `0x10` reply);
-- button-table size (6 versus 9 slots);
 - sensor ID and DPI encoding;
 - reply byte semantics.
 
 The hardware probe resolved the reply semantics and the battery location for
 this firmware: `0x10` payload byte 9 is the battery percentage, and reply byte 3
-is the payload length. The sensor ID is `0x11`, not the `0x95` from the public
+is the payload length. The button table is six 3-byte entries, not nine. The
+sensor ID is `0x11`, not the `0x95` from the public
 notes, and the capability byte is `0x01`, which does not match the public
 polling-rate mapping. Treat the remaining claims as hypotheses.
 
@@ -80,8 +80,12 @@ resolution in `docs/PROTOCOL.md`.
 
 ## Stale reads after a write
 
-Some settings do not read back immediately. A short delay and a retry are safer
-than displaying the previous value as if the write failed.
+Some settings may not read back immediately. Verified writes currently read
+back right after the single SET: GET retries cover empty and sleep replies,
+not stale values. A mismatch is an error — read again manually before
+retrying, because the SET may already have applied. If a setting ever shows
+a stale read-back on hardware, add a settle delay for that path and record
+it here.
 
 ## Prefer the cable
 

@@ -20,7 +20,7 @@ protocol is validated on real hardware.
 
 ### `openjazz-core`
 
-- HID transport over Linux `hidraw`, using `hidapi`.
+- HID transport using `hidapi`; on Linux this uses `hidraw`.
 - Device discovery by VID/PID and USB interface number.
 - Session handling: write, wait for a reply, match the command, retry empty
   replies, detect sleep.
@@ -32,7 +32,7 @@ protocol is validated on real hardware.
 
 - Diagnostic CLI and hardware validation harness.
 - Thin wrapper around `openjazz-core`.
-- Commands: `probe`, `info`, setting groups, `raw`, `watch`.
+- Commands: `list`, `probe`, `read`, `info`, `buttons`, setting groups, `raw`, `watch`.
 - Useful for protocol research before the GUI exists.
 
 ## Data flow
@@ -82,11 +82,13 @@ receiver.
 
 ## Testing
 
-- Unit tests in `openjazz-protocol` for every frame and codec.
-- Mock transport tests in `openjazz-core` for timeouts, sleep, retries and stale
-  paths.
+- Unit tests in `openjazz-protocol` for frames and codecs, using captured
+  fixtures.
+- Mock transport tests in `openjazz-core` for timeouts, sleep status handling,
+  retries and verified-write paths.
 - Manual hardware checklist in `tests/manual/`.
-- CI runs formatting, clippy, tests and a release build on Rust 1.88 and stable.
+- CI runs formatting, clippy, tests, `./packaging/check-rules.sh` and a release
+  build on Ubuntu with Rust 1.88 and stable.
 
 ## Future GUI
 

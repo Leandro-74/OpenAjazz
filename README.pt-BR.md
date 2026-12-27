@@ -22,7 +22,7 @@ O primeiro dispositivo suportado é o **AJAZZ AJ179 V2 Max**. O projeto está em
 
 - [x] Workspace Rust, documentação, CI e regra udev.
 - [x] Detecção e informações do dispositivo.
-- [x] DPI, taxa de polling, sensor e energia pelo cabo USB (valores de DPI brutos; rótulos do sensor provisórios).
+- [x] Estágios/cores de DPI, taxa de polling, sensor e energia pelo cabo USB (valores de DPI brutos; rótulos do sensor provisórios).
 - [ ] Iluminação (`0x15` com checksum inválido; ver `docs/PITFALLS.md`).
 - [ ] Validação de leitura de volta pelo receptor de 2.4 GHz.
 - [ ] Interface nativa em iced.
@@ -34,7 +34,7 @@ O primeiro marco do backend cobre:
 - Detectar o mouse pelo cabo USB ou pelo receptor de 2.4 GHz.
 - Ler informações do dispositivo, firmware, sensor, bateria e estado de carga.
 - Ler e gravar os estágios de DPI e as cores do indicador.
-- Ler e gravar a taxa de polling, a iluminação, o sensor e as opções de energia.
+- Ler e gravar a taxa de polling, o sensor e as opções de energia.
 - Confirmar cada gravação com leitura de volta.
 - Expor o protocolo como uma biblioteca reutilizável.
 

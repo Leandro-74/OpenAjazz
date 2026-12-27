@@ -122,12 +122,12 @@ Parsed values:
 | Capability byte | `0x01` | Value confirmed; meaning unconfirmed |
 | Charging | no | Confirmed |
 | Battery | 67% | Location confirmed; percentage cross-check pending |
-| Wireless connected | yes while awake | Confirmed live flag |
+| Connected/awake | yes while awake | Confirmed live flag |
 
 A second probe about a minute later, while the mouse was idle, returned the same
 bytes except payload byte 10 was `0x00` and the checksum was `0xc5`. The receiver
 still answers the cached `0x10` information. This confirms that payload byte 10
-is a live wireless-connected/awake flag, not a constant.
+is a live connected/awake flag, not a constant.
 
 The USB device descriptor reports `bcdDevice 1.84`. The firmware bytes may be a
 little-endian BCD version (`0x0184` = 1.84), but the CLI prints them raw.
@@ -135,13 +135,14 @@ little-endian BCD version (`0x0184` = 1.84), but the CLI prints them raw.
 ## Hardware evidence: settings over the USB cable (2026-12-16)
 
 Captured on 2026-12-16 over the USB cable (`248a:5d2e`, interface 2) with
-`openjazzctl info --timeout 2000`. The mouse answered every query in
+`openjazzctl info --timeout 2000`, plus a separate `buttons` read for `0x11`
+(`info` does not query the button table). The mouse answered every query in
 milliseconds. Baseline values read before any write:
 
 | Family | Payload | Notes |
 | --- | --- | --- |
 | `0x10` | `4e 36 32 35 21 03 11 01 01 64 01` | `N625`, firmware bytes `21 03`, sensor `0x11`, capability `0x01`, charging, battery 100%, connected `01` |
-| `0x12` | `04` | interval 4 ms (250 Hz per the hypothesis mapping) |
+| `0x12` | `04` | interval 4 ms (250 Hz) |
 | `0x13` | `03` + 6 × u16 X/Y | active stage 1 of 3; raw values 24, 44, 76, 82, 81, 86 (X = Y) |
 | `0x14` | 6 × RGB | `#e616e6 #e01d00 #ffff00 #f7f7ff #ffff00 #ff00ff` |
 | `0x15` | — | invalid checksum, see below |
@@ -187,7 +188,7 @@ The `0x10` reply payload is expected to contain:
 | 7 | Capability byte, meaning unknown |
 | 8 | Charging flag |
 | 9 | Battery percentage |
-| 10 | Wireless mouse connected |
+| 10 | Connected/awake flag (wireless mouse connected over the receiver) |
 
 ## Command families
 
