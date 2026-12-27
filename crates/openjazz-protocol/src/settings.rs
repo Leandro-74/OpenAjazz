@@ -113,6 +113,13 @@ impl ReportRate {
         frame.require_family(REPORT_RATE_FAMILY)?;
         frame.require_ok_status()?;
 
+        if frame.reply_payload_len() < 1 {
+            return Err(ProtocolError::PayloadTooShort {
+                needed: 1,
+                actual: frame.reply_payload_len(),
+            });
+        }
+
         let value = frame.payload()[0];
         Self::from_interval(value).ok_or(ProtocolError::UnknownValue {
             field: "report rate",
@@ -158,6 +165,13 @@ impl DpiTable {
     pub fn parse(frame: &Frame) -> Result<Self, ProtocolError> {
         frame.require_family(DPI_TABLE_FAMILY)?;
         frame.require_ok_status()?;
+
+        if frame.reply_payload_len() < 25 {
+            return Err(ProtocolError::PayloadTooShort {
+                needed: 25,
+                actual: frame.reply_payload_len(),
+            });
+        }
 
         let payload = frame.payload();
         let flags = payload[0];
@@ -258,6 +272,13 @@ impl DpiColors {
         frame.require_family(DPI_COLORS_FAMILY)?;
         frame.require_ok_status()?;
 
+        if frame.reply_payload_len() < 18 {
+            return Err(ProtocolError::PayloadTooShort {
+                needed: 18,
+                actual: frame.reply_payload_len(),
+            });
+        }
+
         let payload = frame.payload();
         let mut colors = [Rgb::new(0, 0, 0); Self::COUNT];
 
@@ -301,6 +322,13 @@ impl PowerState {
     pub fn parse(frame: &Frame) -> Result<Self, ProtocolError> {
         frame.require_family(POWER_FAMILY)?;
         frame.require_ok_status()?;
+
+        if frame.reply_payload_len() < 4 {
+            return Err(ProtocolError::PayloadTooShort {
+                needed: 4,
+                actual: frame.reply_payload_len(),
+            });
+        }
 
         let payload = frame.payload();
 
@@ -389,7 +417,8 @@ mod tests {
         DPI_COLORS_FAMILY, DPI_COLORS_SET_FAMILY, DPI_COLORS_SET_OPCODE, DPI_TABLE_FAMILY,
         DPI_TABLE_SET_FAMILY, DPI_TABLE_SET_OPCODE, DpiColors, DpiStage, DpiTable, POWER_FAMILY,
         POWER_SET_FAMILY, POWER_SET_OPCODE, PowerState, REPORT_RATE_FAMILY, REPORT_RATE_SET_FAMILY,
-        REPORT_RATE_SET_OPCODE, ReportRate, Rgb, SENSOR_SET_FAMILY, SENSOR_SET_OPCODE, SensorState,
+        REPORT_RATE_SET_OPCODE, ReportRate, Rgb, SENSOR_FAMILY, SENSOR_SET_FAMILY,
+        SENSOR_SET_OPCODE, SensorState,
     };
     use crate::{Frame, ProtocolError, SET_MODE, STATUS_OK};
 
@@ -450,6 +479,73 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn rejects_zero_dpi_stage_count() {
+        let mut payload = [0u8; 27];
+        payload[0] = 0x00;
+
+        let frame = Frame::reply(DPI_TABLE_FAMILY, STATUS_OK, &payload).expect("frame");
+
+        assert!(matches!(
+            DpiTable::parse(&frame),
+            Err(ProtocolError::UnknownValue {
+                field: "DPI stage count",
+                value: 0,
+            })
+        ));
+    }
+
+    #[test]
+    fn rejects_short_declared_payloads() {
+        // Each reply declares fewer bytes than its codec reads. The rest of
+        // the 27-byte payload region is zero, so only the declared length
+        // protects the fixed-offset reads below it.
+        let rate = Frame::reply(REPORT_RATE_FAMILY, STATUS_OK, &[]).expect("frame");
+        assert_eq!(
+            ReportRate::parse(&rate),
+            Err(ProtocolError::PayloadTooShort {
+                needed: 1,
+                actual: 0,
+            })
+        );
+
+        let dpi = Frame::reply(DPI_TABLE_FAMILY, STATUS_OK, &[0x03]).expect("frame");
+        assert_eq!(
+            DpiTable::parse(&dpi),
+            Err(ProtocolError::PayloadTooShort {
+                needed: 25,
+                actual: 1,
+            })
+        );
+
+        let colors = Frame::reply(DPI_COLORS_FAMILY, STATUS_OK, &[0u8; 17]).expect("frame");
+        assert_eq!(
+            DpiColors::parse(&colors),
+            Err(ProtocolError::PayloadTooShort {
+                needed: 18,
+                actual: 17,
+            })
+        );
+
+        let power = Frame::reply(POWER_FAMILY, STATUS_OK, &[30, 1, 0]).expect("frame");
+        assert_eq!(
+            PowerState::parse(&power),
+            Err(ProtocolError::PayloadTooShort {
+                needed: 4,
+                actual: 3,
+            })
+        );
+
+        let sensor = Frame::reply(SENSOR_FAMILY, STATUS_OK, &[0x02, 0x00]).expect("frame");
+        assert_eq!(
+            SensorState::parse(&sensor),
+            Err(ProtocolError::PayloadTooShort {
+                needed: 5,
+                actual: 2,
+            })
+        );
     }
 
     #[test]
@@ -549,6 +645,21 @@ mod tests {
         assert_eq!(frame.family(), SENSOR_SET_FAMILY);
         assert_eq!(frame.opcode(), SENSOR_SET_OPCODE);
         assert_eq!(&frame.payload()[..5], &[0x02, 0x01, 0x00, 0x01, 0x00]);
+    }
+
+    #[test]
+    fn sensor_flag_accessors_follow_payload_bytes() {
+        let sensor = SensorState {
+            payload: [0x02, 0x01, 0x00, 0x01, 0x00],
+        };
+        assert!(sensor.motion_sync());
+        assert!(!sensor.angle_snap());
+
+        let sensor = SensorState {
+            payload: [0x02, 0x00, 0x01, 0x01, 0x00],
+        };
+        assert!(!sensor.motion_sync());
+        assert!(sensor.angle_snap());
     }
 
     #[test]

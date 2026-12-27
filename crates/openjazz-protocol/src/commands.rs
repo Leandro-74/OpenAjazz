@@ -17,9 +17,9 @@ pub const DEVICE_INFO_MIN_PAYLOAD: usize = 11;
 
 /// Device information returned by the `0x10` query.
 ///
-/// The field offsets are the working hypothesis until the first hardware
-/// capture confirms them. The firmware field is kept as raw bytes because its
-/// version format is not confirmed.
+/// The field offsets are confirmed by the 2026-12-07 receiver and
+/// 2026-12-16 cable captures (see the tests below). The firmware field is
+/// kept as raw bytes because its version format is not confirmed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DeviceInfo {
     /// Four ASCII bytes with the device ID, for example `N625`.
@@ -37,7 +37,9 @@ pub struct DeviceInfo {
     pub charging: bool,
     /// Battery percentage, expected to be 0-100.
     pub battery_percent: u8,
-    /// Whether the wireless mouse is connected to the receiver.
+    /// Whether the mouse reports connected/awake. Over the receiver this
+    /// means the wireless mouse is connected; over the cable it is a generic
+    /// connected flag.
     pub wireless_connected: bool,
 }
 
@@ -48,10 +50,10 @@ impl DeviceInfo {
         frame.require_ok_status()?;
 
         let payload = frame.payload();
-        if payload.len() < DEVICE_INFO_MIN_PAYLOAD {
+        if frame.reply_payload_len() < DEVICE_INFO_MIN_PAYLOAD {
             return Err(ProtocolError::PayloadTooShort {
                 needed: DEVICE_INFO_MIN_PAYLOAD,
-                actual: payload.len(),
+                actual: frame.reply_payload_len(),
             });
         }
 
@@ -144,8 +146,10 @@ impl FirmwareBytes {
 
 #[cfg(test)]
 mod tests {
-    use super::{ButtonTable, DEVICE_INFO_FAMILY, DeviceInfo, FirmwareBytes};
-    use crate::{Frame, STATUS_OK};
+    use super::{
+        ButtonTable, DEVICE_INFO_FAMILY, DEVICE_INFO_MIN_PAYLOAD, DeviceInfo, FirmwareBytes,
+    };
+    use crate::{Frame, ProtocolError, STATUS_OK};
 
     #[test]
     fn parses_documented_device_info_layout() {
@@ -256,5 +260,21 @@ mod tests {
         let info = DeviceInfo::parse(&frame).expect("device info");
 
         assert_eq!(info.device_id_ascii(), None);
+    }
+
+    #[test]
+    fn rejects_short_declared_device_info_payload() {
+        // The 27-byte payload region still holds zeros past the declared
+        // length; the declared length is what the codec must trust.
+        let payload = [b'N', b'6', b'2', b'5', 0x21, 0x03, 0x11, 0x01, 0x00, 67];
+        let frame = Frame::reply(DEVICE_INFO_FAMILY, STATUS_OK, &payload).expect("frame");
+
+        assert_eq!(
+            DeviceInfo::parse(&frame),
+            Err(ProtocolError::PayloadTooShort {
+                needed: DEVICE_INFO_MIN_PAYLOAD,
+                actual: 10,
+            })
+        );
     }
 }

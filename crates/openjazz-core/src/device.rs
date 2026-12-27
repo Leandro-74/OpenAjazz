@@ -604,6 +604,10 @@ mod tests {
         fn write_count(&self) -> usize {
             self.state.writes.lock().expect("writes").len()
         }
+
+        fn writes(&self) -> Vec<Vec<u8>> {
+            self.state.writes.lock().expect("writes").clone()
+        }
     }
 
     impl Transport for MockTransport {
@@ -704,6 +708,10 @@ mod tests {
         assert_eq!(parsed, wanted);
     }
 
+    fn data(frame: Frame) -> MockRead {
+        MockRead::Data(frame.as_bytes().to_vec())
+    }
+
     fn info_frame(device_id: [u8; 4]) -> Frame {
         let mut payload = [0u8; 11];
         payload[..4].copy_from_slice(&device_id);
@@ -780,6 +788,103 @@ mod tests {
         );
         // Only the identity GET went out; no SET was sent.
         assert_eq!(mock.write_count(), 1);
+    }
+
+    #[test]
+    fn verified_dpi_table_write_reads_back() {
+        use openjazz_protocol::{DPI_TABLE_FAMILY, DpiStage, DpiTable};
+
+        let values = [24u16, 44, 76, 82, 81, 86];
+        let stages = values.map(|value| DpiStage { x: value, y: value });
+        let table = DpiTable {
+            active_stage: 0,
+            stage_count: 3,
+            stages,
+        };
+        let set_frame = table.set_frame().expect("set frame");
+        let reply = Frame::reply(DPI_TABLE_FAMILY, STATUS_OK, &set_frame.payload()[..25])
+            .expect("reply frame");
+        let mock = MockTransport::new([data(info_frame(*b"N625")), data(reply)]);
+        let device = device_with(&mock);
+
+        let result = device
+            .set_dpi_table(table, Duration::from_millis(100))
+            .expect("verified write");
+
+        assert_eq!(result, table);
+        assert_eq!(mock.write_count(), 3);
+    }
+
+    #[test]
+    fn verified_dpi_colors_write_reads_back() {
+        use openjazz_protocol::{DPI_COLORS_FAMILY, DpiColors, Rgb};
+
+        let colors = DpiColors([
+            Rgb::new(0xe6, 0x16, 0xe6),
+            Rgb::new(0xe0, 0x1d, 0x00),
+            Rgb::new(0xff, 0xff, 0x00),
+            Rgb::new(0xf7, 0xf7, 0xff),
+            Rgb::new(0xff, 0xff, 0x00),
+            Rgb::new(0xff, 0x00, 0xff),
+        ]);
+        let set_frame = colors.set_frame().expect("set frame");
+        let reply = Frame::reply(DPI_COLORS_FAMILY, STATUS_OK, &set_frame.payload()[..18])
+            .expect("reply frame");
+        let mock = MockTransport::new([data(info_frame(*b"N625")), data(reply)]);
+        let device = device_with(&mock);
+
+        let result = device
+            .set_dpi_colors(colors, Duration::from_millis(100))
+            .expect("verified write");
+
+        assert_eq!(result, colors);
+        assert_eq!(mock.write_count(), 3);
+    }
+
+    #[test]
+    fn verified_power_write_reads_back() {
+        use openjazz_protocol::{POWER_FAMILY, PowerState};
+
+        let power = PowerState {
+            sleep_units: 30,
+            wake_on_move: true,
+            light_off_on_idle: false,
+            debounce_ms: 9,
+        };
+        // Hardware replies carry a fifth trailing byte; parsing ignores it.
+        let reply = Frame::reply(POWER_FAMILY, STATUS_OK, &[30, 1, 0, 9, 0]).expect("reply frame");
+        let mock = MockTransport::new([data(info_frame(*b"N625")), data(reply)]);
+        let device = device_with(&mock);
+
+        let result = device
+            .set_power_state(power, Duration::from_millis(100))
+            .expect("verified write");
+
+        assert_eq!(result, power);
+        assert_eq!(mock.write_count(), 3);
+    }
+
+    #[test]
+    fn verified_sensor_write_preserves_untouched_bytes() {
+        use openjazz_protocol::{SENSOR_FAMILY, SensorState};
+
+        // Bytes 3-4 have no confirmed meaning; distinctive values prove the
+        // SET frame carries them through untouched.
+        let sensor = SensorState {
+            payload: [0x01, 0x00, 0x01, 0xa5, 0x5a],
+        };
+        let reply = Frame::reply(SENSOR_FAMILY, STATUS_OK, &sensor.payload).expect("reply frame");
+        let mock = MockTransport::new([data(info_frame(*b"N625")), data(reply)]);
+        let device = device_with(&mock);
+
+        let result = device
+            .set_sensor_state(sensor, Duration::from_millis(100))
+            .expect("verified write");
+
+        assert_eq!(result, sensor);
+        assert_eq!(mock.write_count(), 3);
+        // Packet layout: report ID, family, status, mode, opcode, payload.
+        assert_eq!(&mock.writes()[1][5..10], &[0x01, 0x00, 0x01, 0xa5, 0x5a]);
     }
 
     #[test]

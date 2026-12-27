@@ -39,3 +39,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added the Windows capture guide and the manual hardware validation checklist.
 - Recorded that the `0x15` lighting reply fails its checksum over the cable,
   so lighting has no codec or write path yet (see `docs/PITFALLS.md`).
+- Settings codecs now reject replies whose declared payload is shorter than
+  the layout needs, instead of reading the zero padding past it.
