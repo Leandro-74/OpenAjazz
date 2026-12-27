@@ -45,7 +45,7 @@ Last updated: 2026-12-16.
 
 | System | Commit | Checks | Result |
 | --- | --- | --- | --- |
-| Windows, offline work machine (no device attached; Rust 1.99.1) | `9a7ecb4` | `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets` (46 tests), `cargo test --doc`, `cargo build --release`, `cargo run -p openjazzctl -- --help` | Pass. `packaging/check-rules.sh` did not pass here; see Blockers. |
+| Windows, offline work machine (no device attached; Rust 1.99.1) | `9a7ecb4` | `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets` (46 tests), `cargo test --doc`, `cargo build --release`, `cargo run -p openjazzctl -- --help` | Pass. `packaging/check-rules.sh` did not pass here (CRLF checkout; fixed by `.gitattributes`, #7). |
 | Windows, mouse attached over USB cable (AJ179 V2 Max `248a:5d2e`) | `beta` branch, 2026-12-16 validation slice | `cargo test --all-targets`, `cargo clippy --all-targets -- -D warnings`, release build; hardware write/read-back for rate, DPI table, DPI colours, power, sensor (each restored); full `info` re-read matches the pre-test baseline byte for byte except the known `0x15` anomaly | Pass for everything except lighting reads. |
 | Arch Linux, home notebook (hardware host) | last hardware evidence from 2026-12-07 commits | Automated suite | No passing record in this file; treat as unverified until it is run there. |
 
@@ -104,8 +104,3 @@ Full details: [PROTOCOL.md](PROTOCOL.md), [PITFALLS.md](PITFALLS.md) and
   [CAPTURE_GUIDE.md](CAPTURE_GUIDE.md).
 - The official installer must be copied to the Linux machine at home for
   `innoextract` so `config.xml` and the device XML can be inspected.
-- `packaging/check-rules.sh` fails on the offline Windows machine: it is a
-  Linux/udev script, and this checkout has no `.gitattributes`, so with
-  `core.autocrlf=true` the working copy is CRLF and bash rejects
-  `set -euo pipefail\r`. The indexed blob is LF, so a Linux checkout is
-  unaffected; a future fix is an `eol=lf` attribute for `*.sh`.
