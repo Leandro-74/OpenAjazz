@@ -107,7 +107,7 @@ openjazzctl raw --confirm "10 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 Comandos de configuração (gravações conferem o ID do dispositivo e são verificadas por leitura de volta; os valores de DPI são unidades brutas do dispositivo):
 
 - `rate [--set HZ]`: ler ou definir a taxa de polling (125/250/500/1000).
-- `dpi` / `dpi-set <estágio> <bruto>`: ler a tabela de DPI ou definir um estágio.
+- `dpi` / `dpi-set <estágio> <bruto>` / `dpi-active <estágio>`: ler a tabela de DPI, definir um estágio ou trocar o estágio ativo.
 - `dpi-colors` / `dpi-color <estágio> <#rrggbb>`: ler ou definir as cores dos estágios.
 - `sensor` / `sensor-set [--lift-off 1|2] [--motion-sync true|false] [--angle-snap true|false]` / `sensor-lod <nível>`: ler ou atualizar os bytes do sensor (rótulos das flags provisórios).
 - `power` / `power-set [--sleep-units N] [--wake-on-move true|false] [--light-off-on-idle true|false] [--debounce-ms N]`: ler ou atualizar as opções de energia.

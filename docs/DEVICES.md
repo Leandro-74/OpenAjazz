@@ -24,13 +24,14 @@ original values restored after each test:
 
 - [x] Device information and battery.
 - [x] DPI stages and colours (raw values; DPI scaling for sensor `0x11`
-  unconfirmed).
-- [x] Polling rate (125–1000 Hz; 250 and 1000 exercised).
+  unconfirmed; active-stage switching exercised 2026-12-27).
+- [x] Polling rate (125–1000 Hz; all four rates exercised).
 - [ ] Lighting (`0x15` reply fails its checksum; no codec yet).
-- [x] Sensor payload (bytes 0–2 writable and read back; bytes 3–4 preserved
-  untouched; lift-off/motion-sync/angle-snap labels still hypothesis).
-- [x] Power (debounce exercised by write/read-back; other fields read only
-  so far).
+- [x] Sensor payload (bytes 0–2 writable and read back; bytes 3–4 are not
+  stored through SET and read back unchanged; lift-off/motion-sync/
+  angle-snap labels still hypothesis).
+- [x] Power (every named field exercised by write/read-back; trailing byte
+  is ignored by the device).
 - [ ] Buttons and macros (read-only raw table exists; writes later).
 - [ ] Profiles (later).
 

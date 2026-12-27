@@ -136,6 +136,17 @@ enum Command {
         timeout: u64,
     },
 
+    /// Switch the active DPI stage, preserving the table.
+    DpiActive {
+        /// Stage number, 1 to 6.
+        #[arg(value_name = "STAGE", value_parser = parse_stage_index)]
+        stage: u8,
+
+        /// Reply timeout in milliseconds.
+        #[arg(long, default_value_t = 4000)]
+        timeout: u64,
+    },
+
     /// Read the power settings.
     Power {
         /// Reply timeout in milliseconds.
@@ -242,6 +253,7 @@ fn run(cli: Cli) -> Result<(), Error> {
             color,
             timeout,
         } => dpi_color(stage, color, timeout),
+        Command::DpiActive { stage, timeout } => dpi_active(stage, timeout),
         Command::Power { timeout } => power_cmd(timeout),
         Command::PowerSet {
             sleep_units,
@@ -528,6 +540,31 @@ fn dpi_color(stage: u8, color: Rgb, timeout_ms: u64) -> Result<(), Error> {
     let verified = device.set_dpi_colors(updated, timeout)?;
     println!("\nVerified by read-back:");
     print_dpi_colors(&verified);
+    Ok(())
+}
+
+fn dpi_active(stage: u8, timeout_ms: u64) -> Result<(), Error> {
+    let timeout = Duration::from_millis(timeout_ms);
+    let device = connect()?;
+    let current = device.dpi_table(timeout)?;
+
+    println!("Current table:");
+    print_dpi_table(&current);
+
+    if stage >= current.stage_count {
+        return Err(Error::InvalidInput(format!(
+            "stage {} is beyond the {} configured stages",
+            stage + 1,
+            current.stage_count
+        )));
+    }
+
+    let mut updated = current;
+    updated.active_stage = stage;
+
+    let verified = device.set_dpi_table(updated, timeout)?;
+    println!("\nVerified by read-back:");
+    print_dpi_table(&verified);
     Ok(())
 }
 

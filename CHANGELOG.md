@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hardware validation over the USB cable (2026-12-16) of the polling-rate,
   DPI-table, DPI-colour, power and sensor write paths by read-back, with
   original values restored after each test.
+- `openjazzctl dpi-active <stage>` to switch the active DPI stage, verified
+  by read-back over the cable (2026-12-27).
 
 ### Changed
 

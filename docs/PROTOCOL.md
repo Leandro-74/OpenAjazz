@@ -5,7 +5,10 @@ Status: **partially confirmed**. The framing, checksum, GET requests and the
 On 2026-12-16, over the USB cable, the settings replies and the SET requests
 for polling rate, DPI table, DPI colours, power and the sensor payload were
 captured and validated by write/read-back (original values restored after
-each test). Lighting (`0x15`) still returns an invalid checksum, DPI scaling
+each test). On 2026-12-27, over the cable on Arch Linux, the remaining
+cable checks followed: all four polling rates, DPI active-stage switching,
+every named power field, and the sensor/power unknown bytes (below).
+Lighting (`0x15`) still returns an invalid checksum, DPI scaling
 and the sensor flag labels remain hypotheses, and nothing has been validated
 over the 2.4 GHz receiver beyond `0x10`.
 
@@ -22,7 +25,8 @@ over the 2.4 GHz receiver beyond `0x10`.
   cable on 2026-12-16.
 - SET frame builders for polling rate, DPI table, DPI colours, power and the
   sensor payload mirror those reply layouts. Each was validated on hardware
-  on 2026-12-16 by write/read-back, then restored to the captured baseline.
+  on 2026-12-16 by write/read-back, then restored to the captured baseline
+  (DPI active-stage switching joined them on 2026-12-27).
   The core verifies the device ID (`N625`) before writing, sends each SET
   exactly once, and reads the setting back instead of retrying blindly.
 - Lighting has no codec or builder yet: the `0x15` reply captured on
@@ -176,6 +180,28 @@ the baseline above and re-read afterwards):
   toggled to `01` and back independently. Byte 3 (`01`) and byte 4 (`00`)
   were preserved untouched, so their writability and meaning are still open.
 
+### Additional cable validation (2026-12-27, Arch Linux)
+
+Same device and baseline values as the 2026-12-16 session; the full `info`
+output after this session matched the pre-session baseline byte for byte:
+
+- Polling rate: 125 Hz and 500 Hz exercised (125 → 500 → 250 restored), so
+  all four rates are now hardware-confirmed.
+- DPI active-stage switching: a raw SET with flags `0x13` (stage 2 of 3)
+  preserved every stage and the count and read back as active stage 2;
+  flags `0x03` restored stage 1. `openjazzctl dpi-active` sends that same
+  verified frame through the typed path (fixture in the protocol tests).
+- Power: sleep timer 30 → 31 → 30, wake-on-move and light-off-on-idle
+  toggled and restored, each verified by the typed path, so every named
+  `0x17` field is now exercised. A raw SET with trailing byte 4 = `01`
+  read back `00`: the device ignores that byte.
+- Sensor bytes 3–4: raw SETs toggling byte 3 (`01` → `00`) and byte 4
+  (`00` → `01`) each read back unchanged (`01`, `00`). The device does not
+  store them through the `0x06` SET; their meaning is still open.
+- Lighting: GET `0x15` variants with byte 3 = `01`/`02` (captured with
+  `watch`) produced no well-formed reply. The anomaly is unchanged and no
+  lighting SET was guessed.
+
 ## Device information fields
 
 The `0x10` reply payload is expected to contain:
@@ -271,7 +297,7 @@ The captured reply declared a 5-byte payload. The first four bytes are:
 | 1 | Wake on movement |
 | 2 | Turn the light off when idle |
 | 3 | Button debounce in milliseconds |
-| 4 | Trailing byte, `0x00` in the capture; meaning unknown, not sent by SET |
+| 4 | Trailing byte, `0x00` in captures; a raw SET of `0x01` read back `0x00` on 2026-12-27, so it is ignored/reserved; not sent by the typed SET |
 
 ### Sensor settings (`0x16`, hypothesis labels)
 
@@ -280,7 +306,9 @@ as the lift-off level (public notes for a sibling model say 1 = low,
 2 = high), byte 1 as motion sync and byte 2 as angle snap. Those labels come
 from public notes, not from a cross-check against the official software on
 this model, so the CLI prints them as hypothesis-labelled. Bytes 3 (`0x01`)
-and 4 (`0x00`) are preserved untouched by every write.
+and 4 (`0x00`) are preserved untouched by every write; raw toggles of either
+byte on 2026-12-27 read back unchanged, so the device does not store them
+through the `0x06` SET.
 
 ### Lighting (`0x15`, open)
 
@@ -340,7 +368,8 @@ hardware.
 - DPI encoding and range for sensor `0x11` (raw*50 is only a hypothesis).
 - The `0x15` lighting reply: why it declares one byte and fails its checksum,
   and which lighting modes this model supports.
-- Sensor payload bytes 3 and 4, and whether bytes 1/2 really are motion sync
+- Meaning of sensor payload bytes 3 and 4 (not stored through the `0x06` SET;
+  see the 2026-12-27 evidence), and whether bytes 1/2 really are motion sync
   and angle snap on this model (labels are from public notes).
 - Semantics of the six `0x11` button entries and whether a button write path
   exists (no builder is implemented).

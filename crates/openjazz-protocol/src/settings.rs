@@ -702,6 +702,39 @@ mod tests {
     }
 
     #[test]
+    fn builds_hardware_dpi_active_stage_frames() {
+        // Sent via `raw` on 2026-12-27 over the USB cable to switch the
+        // active stage to stage 2 while preserving the baseline table; the
+        // read-back showed active stage 2 with stages and count unchanged.
+        // The baseline frame (flags 0x03) then restored stage 1.
+        let values = [24u16, 44, 76, 82, 81, 86];
+        let stages = values.map(|value| DpiStage { x: value, y: value });
+        let table = DpiTable {
+            active_stage: 1,
+            stage_count: 3,
+            stages,
+        };
+
+        let set_frame = table.set_frame().expect("set frame");
+        assert_eq!(
+            set_frame.as_bytes(),
+            &[
+                0x03, 0x00, 0x01, 0x25, 0x13, 0x18, 0x00, 0x18, 0x00, 0x2c, 0x00, 0x2c, 0x00, 0x4c,
+                0x00, 0x4c, 0x00, 0x52, 0x00, 0x52, 0x00, 0x51, 0x00, 0x51, 0x00, 0x56, 0x00, 0x56,
+                0x00, 0x00, 0x00, 0x25,
+            ]
+        );
+
+        let reply = Frame::from_bytes([
+            0x13, 0x00, 0x01, 0x19, 0x13, 0x18, 0x00, 0x18, 0x00, 0x2c, 0x00, 0x2c, 0x00, 0x4c,
+            0x00, 0x4c, 0x00, 0x52, 0x00, 0x52, 0x00, 0x51, 0x00, 0x51, 0x00, 0x56, 0x00, 0x56,
+            0x00, 0x00, 0x00, 0x25,
+        ])
+        .expect("reply fixture");
+        assert_eq!(DpiTable::parse(&reply).expect("table"), table);
+    }
+
+    #[test]
     fn rejects_invalid_dpi_table_set_frame() {
         let base = DpiTable {
             active_stage: 6,

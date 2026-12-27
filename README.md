@@ -108,7 +108,7 @@ Settings commands (writes check the device ID first and are verified by
 reading the setting back; DPI values are raw device units):
 
 - `rate [--set HZ]`: read or set the polling rate (125/250/500/1000).
-- `dpi` / `dpi-set <stage> <raw>`: read the DPI table or set one stage.
+- `dpi` / `dpi-set <stage> <raw>` / `dpi-active <stage>`: read the DPI table, set one stage, or switch the active stage.
 - `dpi-colors` / `dpi-color <stage> <#rrggbb>`: read or set stage colours.
 - `sensor` / `sensor-set [--lift-off 1|2] [--motion-sync true|false] [--angle-snap true|false]` / `sensor-lod <level>`: read or update sensor payload bytes (flag labels provisional).
 - `power` / `power-set [--sleep-units N] [--wake-on-move true|false] [--light-off-on-idle true|false] [--debounce-ms N]`: read or update power settings.

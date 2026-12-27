@@ -167,9 +167,36 @@ Done and restored to baseline afterwards:
 Still pending from this checklist:
 
 - Lighting read/write: the `0x15` reply fails its checksum (see PITFALLS.md).
-- DPI active-stage switching.
+- DPI active-stage switching (completed 2026-12-27, see below).
 - Every check repeated over the 2.4 GHz receiver with the mouse awake.
 - Cross-checks against the official software (DPI scaling, sensor labels).
+
+## Completed session: 2026-12-27, USB cable (Arch Linux)
+
+Baseline identical to the 2026-12-16 session; the post-session `info` output
+matched the pre-session baseline byte for byte. Details in
+`docs/PROTOCOL.md` ("Additional cable validation").
+
+Done and restored to baseline afterwards:
+
+- Polling rates 125 Hz and 500 Hz write/read-back (125 → 500 → 250 Hz).
+- DPI active-stage switching via raw SET and the typed `dpi-active`
+  command (stage 1 → 2 → 1); stages and count preserved. Stage numbers
+  beyond the configured count are refused before any SET is sent.
+- Power sleep timer (30 → 31 → 30), wake-on-move and light-off-on-idle
+  toggles, each verified by read-back and restored.
+- Sensor bytes 3–4 and power trailing byte: raw SET toggles read back
+  unchanged, so the device does not store them through SET.
+- Lighting GET variants (byte 3 = `01`/`02`, captured with `watch`):
+  no well-formed reply; the `0x15` anomaly is unchanged.
+
+Still pending from this checklist:
+
+- Lighting read/write: blocked on the `0x15` anomaly; needs an
+  official-software capture (#11).
+- Every check repeated over the 2.4 GHz receiver with the mouse awake (#10).
+- Cross-checks against the official software (DPI scaling, sensor labels
+  and bytes 3–4 meanings, battery percentage).
 
 ## On failure
 
